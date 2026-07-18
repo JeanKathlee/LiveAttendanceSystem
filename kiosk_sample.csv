@@ -1,0 +1,4 @@
+kiosk_id,laboratory_id,kiosk_code,is_active
+kiosk-001,lab-001,KIOSK-LAB1,true
+kiosk-002,lab-002,KIOSK-LAB2,true
+kiosk-003,lab-003,KIOSK-GYM,true

@@ -1,0 +1,15 @@
+# USJR Kiosk Allowed IP Whitelist
+# Add one IP address per line. Lines starting with # are ignored.
+
+127.0.0.1
+::1
+localhost
+
+# Whitelist any client connected via standard local hotspots
+10.42.*.*
+
+# Automatic Whitelist for Raspberry Pi Local Hotspot Subnet
+10.42.0.*
+
+# Whitelist link-local IPv6 addresses commonly used by modern phones
+fe80::*

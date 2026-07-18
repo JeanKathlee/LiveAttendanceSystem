@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Web App Capability for Fullscreen (Add to Home Screen) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Live Attendance - Kiosk</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background: var(--bg-light);
+            color: var(--text-main);
+            height: 100vh;
+            height: 100dvh; /* dynamic viewport height to auto-adjust when URL bar is present */
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* INITIAL START SCREEN */
+        #start-screen {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            background: linear-gradient(135deg, #F8F9FA 0%, #EAECEE 100%);
+            padding: 2rem;
+            text-align: center;
+            position: relative;
+        }
+
+        .start-card {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            padding: clamp(2.5rem, 7vh, 4.5rem) clamp(1.5rem, 5vw, 4rem);
+            border-radius: 28px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            max-width: 750px;
+            width: 95%;
+            transition: all 0.3s ease;
+        }
+
+        .institution-badge {
+            font-size: clamp(0.85rem, 2.5vh, 1.1rem);
+            font-weight: 600;
+            color: var(--usjr-gold);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .institution-badge::before,
+        .institution-badge::after {
+            content: "";
+            display: inline-block;
+            width: 12px;
+            height: 1px;
+            background: var(--usjr-gold);
+        }
+
+        /* 80/20 DASHBOARD LAYOUT */
+        #dashboard-container {
+            display: none;
+            /* Hidden until class starts */
+            width: 100%;
+            height: 100vh;
+            height: 100dvh; /* Force absolute viewport height match */
+            flex-direction: row;
+            overflow: hidden;
+        }
+
+        /* LEFT COLUMN (Camera & Controls - Majority of screen) */
+        .left-col {
+            flex: 1 1 0%;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            min-width: 0;
+            /* Important for flex child sizing */
+            height: 100%;
+        }
+
+        .header {
+            font-size: clamp(1.2rem, 4vh, 1.8rem);
+            font-weight: 600;
+            color: var(--usjr-green);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: -0.2rem;
+        }
+
+        /* CAMERA PANEL */
+        .camera-panel {
+            flex: 1 1 0px;
+            /* Takes up most vertical space */
+            background: #000;
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s;
+            min-height: 0;
+            /* Vital to allow collapsing down on small screens */
+        }
+
+        .camera-panel.active {
+            border-color: var(--usjr-green);
+            box-shadow: 0 0 24px rgba(14, 102, 85, 0.2);
+        }
+
+        #video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+            /* Video is mirrored for natural feel */
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: none;
+            /* Keep text straight/not inverted! */
+            z-index: 10;
+        }
+
+        .inactive-text {
+            color: var(--text-muted);
+            font-size: clamp(1rem, 3.5vh, 1.4rem);
+            text-align: center;
+            z-index: 20;
+            background: var(--panel-bg);
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .live-badge {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            border-left: 4px solid var(--usjr-green);
+            font-weight: 600;
+            font-size: clamp(0.8rem, 2.5vh, 1.1rem);
+            z-index: 20;
+            display: none;
+        }
+
+        /* CONTROLS (Extremely streamlined to give camera maximum height) */
+        .controls {
+            display: flex;
+            gap: 1rem;
+            height: clamp(50px, 12vh, 70px);
+            min-height: 50px;
+        }
+
+        .start-class-btn {
+            width: min(580px, 95%);
+            padding: clamp(1.2rem, 3.2vh, 1.8rem) clamp(2rem, 5vw, 3.5rem);
+            font-size: clamp(1.5rem, 4vh, 2.1rem);
+            border-radius: 50px;
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            background: linear-gradient(135deg, var(--usjr-green) 0%, #16A085 100%);
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 15px 35px rgba(14, 102, 85, 0.35), 0 0 0 0px rgba(212, 175, 55, 0.3);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.8rem;
+            animation: pulse-btn 2.5s infinite ease-in-out;
+            margin-top: 1.5rem;
+        }
+
+        .start-class-btn:hover {
+            background: linear-gradient(135deg, var(--usjr-green-hover) 0%, #1abc9c 100%);
+            transform: translateY(-5px) scale(1.03);
+            box-shadow: 0 20px 40px rgba(14, 102, 85, 0.5), 0 0 25px rgba(212, 175, 55, 0.45);
+            animation-play-state: paused;
+        }
+
+        .start-class-btn:active {
+            transform: translateY(-2px) scale(0.99);
+            box-shadow: 0 10px 20px rgba(14, 102, 85, 0.4);
+        }
+
+        .start-class-btn svg {
+            width: clamp(20px, 4vh, 28px);
+            height: clamp(20px, 4vh, 28px);
+            fill: currentColor;
+            transition: transform 0.3s ease;
+        }
+
+        .start-class-btn:hover svg {
+            transform: scale(1.15) translateX(2px);
+        }
+
+        @keyframes pulse-btn {
+            0% {
+                box-shadow: 0 15px 35px rgba(14, 102, 85, 0.35), 0 0 0 0px rgba(212, 175, 55, 0.4);
+            }
+
+            70% {
+                box-shadow: 0 15px 35px rgba(14, 102, 85, 0.35), 0 0 0 15px rgba(212, 175, 55, 0);
+            }
+
+            100% {
+                box-shadow: 0 15px 35px rgba(14, 102, 85, 0.35), 0 0 0 0px rgba(212, 175, 55, 0);
+            }
+        }
+
+        .start-attendance-btn {
+            flex: 2 1 0px;
+            border-radius: 10px;
+            border: none;
+            background: var(--usjr-green);
+            color: white;
+            font-size: clamp(1rem, 3vh, 1.4rem);
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(14, 102, 85, 0.2);
+            transition: all 0.3s;
+            text-transform: uppercase;
+        }
+
+        .start-attendance-btn:hover {
+            background: var(--usjr-green-hover);
+            transform: scale(1.02);
+        }
+
+        .start-attendance-btn.active {
+            background: #F39C12;
+            /* Warning Yellow for Pause */
+            box-shadow: 0 0 20px rgba(243, 156, 18, 0.3);
+        }
+
+        .start-attendance-btn.active:hover {
+            background: #E67E22;
+        }
+
+        .end-btn {
+            flex: 1 1 0px;
+            max-width: 180px;
+            border-radius: 10px;
+            border: none;
+            background: var(--usjr-red);
+            color: white;
+            font-size: clamp(0.9rem, 2.5vh, 1.1rem);
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+        }
+
+        .end-btn:hover {
+            background: #922B21;
+            transform: scale(1.02);
+        }
+
+        /* RIGHT COLUMN (Logs - Slimmer and responsive) */
+        .right-col {
+            width: clamp(200px, 25vw, 280px);
+            background: var(--panel-bg);
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            box-shadow: -5px 0 20px rgba(0, 0, 0, 0.02);
+            height: 100%;
+        }
+
+        .logs-header {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            background: #F1F3F5;
+        }
+
+        .logs-title {
+            color: var(--usjr-green);
+            font-weight: 700;
+            font-size: clamp(1rem, 3vh, 1.2rem);
+            letter-spacing: 0.5px;
+        }
+
+        .logs-subtitle {
+            color: var(--text-muted);
+            font-size: clamp(0.8rem, 2.2vh, 0.95rem);
+            margin-top: 0.2rem;
+        }
+
+        .logs-list {
+            flex: 1 1 0%;
+            overflow-y: auto;
+            padding: 0.5rem 0;
+            min-height: 0;
+        }
+
+        .empty-logs {
+            text-align: center;
+            color: var(--text-muted);
+            margin-top: 2rem;
+            font-size: clamp(0.8rem, 2.5vh, 0.95rem);
+            padding: 1rem;
+        }
+
+        .log-item {
+            padding: 0.8rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            animation: slideIn 0.3s ease-out;
+            background: #FFFFFF;
+            transition: background-color 0.3s;
+        }
+
+        .log-item:hover {
+            background: #F8F9FA;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(15px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .log-icon {
+            color: var(--usjr-green);
+            font-size: clamp(1rem, 2.8vh, 1.2rem);
+        }
+
+        .log-name {
+            font-weight: 600;
+            font-size: clamp(0.9rem, 2.6vh, 1.05rem);
+            margin-bottom: 0.2rem;
+            color: var(--text-main);
+        }
+
+        .log-badges {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+            margin-top: 0.2rem;
+        }
+
+        .badge-in {
+            background: #E8F8F5;
+            color: #117864;
+            padding: 0.1rem 0.4rem;
+            border-radius: 4px;
+            font-size: clamp(0.65rem, 2vh, 0.75rem);
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            border: 1px solid #A3E4D7;
+        }
+
+        .badge-out {
+            background: #FDEDEC;
+            color: #922B21;
+            padding: 0.1rem 0.4rem;
+            border-radius: 4px;
+            font-size: clamp(0.65rem, 2vh, 0.75rem);
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            border: 1px solid #F9D5D3;
+        }
+
+        .log-time {
+            font-weight: 500;
+            opacity: 0.85;
+        }
+
+        #capture-canvas {
+            display: none;
+        }
+
+        .toast-stack {
+            position: fixed;
+            right: 1rem;
+            bottom: 1rem;
+            z-index: 3000;
+            display: grid;
+            gap: 0.65rem;
+            width: min(380px, calc(100vw - 2rem));
+        }
+
+        .toast {
+            background: #FFFFFF;
+            border: 1px solid var(--border-color);
+            border-left: 5px solid var(--usjr-green);
+            border-radius: 8px;
+            padding: 0.85rem 1rem;
+            color: var(--text-main);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+            animation: toastIn 0.2s ease-out;
+            font-weight: 600;
+        }
+
+        .toast.error { border-left-color: var(--usjr-red); }
+        .toast.warning { border-left-color: var(--usjr-gold); }
+
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #F1F3F5;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #D5D8DC;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #BDC3C7;
+        }
+
+        /* Optimize layout for Landscape Tablets and Short Viewports (when URL bar takes space) */
+        @media (max-height: 720px) {
+            .left-col {
+                padding: 0.5rem;
+                gap: 0.5rem;
+            }
+            .right-col {
+                padding: 0.5rem;
+                width: clamp(180px, 25vw, 240px);
+            }
+            .header {
+                font-size: clamp(1rem, 3vh, 1.3rem);
+            }
+            .camera-panel {
+                border-radius: 8px;
+            }
+            .controls {
+                height: 48px;
+                min-height: 48px;
+                gap: 0.5rem;
+            }
+            .start-attendance-btn {
+                font-size: 0.95rem !important;
+                border-radius: 6px;
+            }
+            .end-btn {
+                font-size: 0.85rem !important;
+                border-radius: 6px;
+                max-width: 140px;
+            }
+            .logs-header {
+                padding: 0.5rem;
+            }
+            .logs-title {
+                font-size: 0.95rem;
+            }
+            .logs-subtitle {
+                font-size: 0.8rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- INITIAL START SCREEN -->
+    <div id="start-screen">
+        <div class="start-card">
+            <div class="institution-badge">USJ-R Attendance</div>
+            <h1
+                style="color: var(--usjr-green); font-size: clamp(2.2rem, 6.5vh, 3.8rem); font-weight: 800; margin-bottom: clamp(0.5rem, 2vh, 1rem); letter-spacing: 1.5px; text-transform: uppercase; line-height: 1.1;">
+                SECURE FACE<br><span style="color: var(--text-main);">ATTENDANCE</span></h1>
+            <p
+                style="color: var(--text-muted); font-size: clamp(0.95rem, 2.8vh, 1.2rem); max-width: 500px; line-height: 1.5; margin-bottom: 2rem; font-weight: 400;">
+                Select this kiosk's laboratory, then start the currently scheduled class for live face recognition
+                attendance.</p>
+
+            <!-- Laboratory Selection -->
+            <div style="width: 100%; max-width: 400px; margin: 0 auto 1.5rem auto; text-align: left;">
+                <label
+                    style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 1px;">Attendance Mode</label>
+                <select id="attendance-mode-select"
+                    style="width: 100%; padding: 0.8rem 1rem; margin-bottom: 0.8rem; background: rgba(255, 255, 255, 0.85); border: 2px solid var(--border-color); border-radius: 8px; font-size: 1rem; color: var(--text-main); font-family: inherit;">
+                    <option value="class">Scheduled Class</option>
+                    <option value="event">School Event</option>
+                </select>
+                <label
+                    id="laboratory-label"
+                    style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 1px;">Laboratory</label>
+                <select id="laboratory-select"
+                    style="width: 100%; padding: 0.8rem 1rem; background: rgba(255, 255, 255, 0.85); border: 2px solid var(--border-color); border-radius: 8px; font-size: 1rem; color: var(--text-main); transition: all 0.3s; font-family: inherit; box-shadow: 0 2px 8px rgba(0,0,0,0.02);"
+                    onfocus="this.style.borderColor='var(--usjr-green)'; this.style.boxShadow='0 0 12px rgba(14, 102, 85, 0.15)';"
+                    onblur="this.style.borderColor='var(--border-color)'; this.style.boxShadow='0 2px 8px rgba(0,0,0,0.02)';">
+                    <option value="">Loading laboratories...</option>
+                </select>
+                <select id="event-select"
+                    style="display: none; width: 100%; padding: 0.8rem 1rem; background: rgba(255, 255, 255, 0.85); border: 2px solid var(--border-color); border-radius: 8px; font-size: 1rem; color: var(--text-main); transition: all 0.3s; font-family: inherit; box-shadow: 0 2px 8px rgba(0,0,0,0.02);">
+                    <option value="">Loading events...</option>
+                </select>
+                <div id="schedule-preview" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.7rem; min-height: 1.2rem;"></div>
+            </div>
+
+            <button class="start-class-btn" onclick="startClass()">
+                <svg viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z" />
+                </svg>
+                START SCHEDULE
+            </button>
+        </div>
+    </div>
+
+    <!-- 80/20 DASHBOARD -->
+    <div id="dashboard-container">
+
+        <!-- LEFT COLUMN -->
+        <div class="left-col">
+            <div class="header" id="session-header-text">Event Session</div>
+
+            <div class="camera-panel" id="camera-panel">
+                <div class="live-badge" id="live-badge">🔴 LIVE: Scanning...</div>
+
+                <div class="inactive-text" id="inactive-text">
+                    <div style="font-size: 5rem; margin-bottom: 1rem; opacity: 0.5;">📷</div>
+                    Camera Inactive<br>
+                    <span style="font-size: 1.2rem; opacity: 0.7;">Press "Start Attendance" to turn on scanner</span>
+                </div>
+
+                <video id="video" autoplay playsinline muted style="display: none;"></video>
+                <canvas id="overlay" style="display: none;"></canvas>
+            </div>
+
+            <div class="controls">
+                <button id="btn-attendance" class="start-attendance-btn" onclick="toggleAttendance()">▶ START
+                    ATTENDANCE</button>
+                <button class="end-btn" onclick="endClass()">🛑 END SESSION</button>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN -->
+        <div class="right-col">
+            <div class="logs-header">
+                <div class="logs-title">ACTIVE LOGS</div>
+                <div class="logs-subtitle" id="logs-subtitle">System Idle</div>
+            </div>
+
+            <div class="logs-list" id="logs-list">
+                <div class="empty-logs" id="empty-logs">Waiting for attendance to start...</div>
+            </div>
+        </div>
+
+    </div>
+
+    <canvas id="capture-canvas"></canvas>
+    <div id="toast-stack" class="toast-stack"></div>
+
+    <script>
+        const startScreen = document.getElementById('start-screen');
+        const dashboardContainer = document.getElementById('dashboard-container');
+
+        const video = document.getElementById('video');
+        const overlay = document.getElementById('overlay');
+        const ctxOverlay = overlay.getContext('2d');
+        const captureCanvas = document.getElementById('capture-canvas');
+        const ctxCapture = captureCanvas.getContext('2d');
+
+        const btnAttendance = document.getElementById('btn-attendance');
+        const cameraPanel = document.getElementById('camera-panel');
+        const inactiveText = document.getElementById('inactive-text');
+        const liveBadge = document.getElementById('live-badge');
+
+        const sessionHeaderText = document.getElementById('session-header-text');
+        const logsSubtitle = document.getElementById('logs-subtitle');
+        const logsList = document.getElementById('logs-list');
+        const emptyLogs = document.getElementById('empty-logs');
+
+        function showToast(message, type = 'info') {
+            const stack = document.getElementById('toast-stack');
+            if (!stack) return;
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            stack.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                toast.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+                setTimeout(() => toast.remove(), 220);
+            }, 3600);
+        }
+        const laboratorySelect = document.getElementById('laboratory-select');
+        const attendanceModeSelect = document.getElementById('attendance-mode-select');
+        const eventSelect = document.getElementById('event-select');
+        const laboratoryLabel = document.getElementById('laboratory-label');
+        const schedulePreview = document.getElementById('schedule-preview');
+
+        let isClassActive = false;
+        let isAttendanceRunning = false;
+        let ws = null;
+        let currentSessionName = "";
+        let currentLaboratory = "";
+        let currentSchedule = null;
+        let currentEventSessionName = "";
+        let cameraInitialized = false;
+        let lastLoggedName = null;
+
+        async function loadLaboratories() {
+            try {
+                const res = await fetch('/api/laboratories');
+                const data = await res.json();
+                const labs = data.laboratories || [];
+                const savedLab = localStorage.getItem('selectedLaboratory') || '';
+                laboratorySelect.innerHTML = '<option value="">Select laboratory...</option>';
+                labs.forEach(lab => {
+                    const option = document.createElement('option');
+                    option.value = lab;
+                    option.textContent = lab;
+                    if (lab === savedLab) option.selected = true;
+                    laboratorySelect.appendChild(option);
+                });
+                if (labs.length === 0) {
+                    laboratorySelect.innerHTML = '<option value="">Upload schedule CSV first</option>';
+                    schedulePreview.innerText = 'No laboratories found. Upload a schedule CSV in the admin dashboard.';
+                } else if (savedLab) {
+                    previewActiveSchedule();
+                }
+            } catch (e) {
+                console.error(e);
+                laboratorySelect.innerHTML = '<option value="">Failed to load laboratories</option>';
+            }
+        }
+
+        async function loadEvents() {
+            try {
+                const res = await fetch('/api/events');
+                const data = await res.json();
+                const events = data.events || [];
+                eventSelect.innerHTML = '<option value="">Select event...</option>';
+                events.forEach(item => {
+                    const option = document.createElement('option');
+                    option.value = item.session_name;
+                    option.textContent = `${item.event_name} - ${item.venue} (${item.event_date})`;
+                    eventSelect.appendChild(option);
+                });
+                if (!events.length) {
+                    eventSelect.innerHTML = '<option value="">Create an event in admin first</option>';
+                }
+            } catch (e) {
+                eventSelect.innerHTML = '<option value="">Failed to load events</option>';
+            }
+        }
+
+        async function fetchActiveSchedule(laboratory) {
+            const res = await fetch(`/api/active-schedule?laboratory=${encodeURIComponent(laboratory)}`);
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.detail || 'No active schedule for this laboratory right now.');
+            }
+            return data.schedule;
+        }
+
+        async function previewActiveSchedule() {
+            const lab = laboratorySelect.value;
+            localStorage.setItem('selectedLaboratory', lab);
+            if (!lab) {
+                schedulePreview.innerText = '';
+                return;
+            }
+            try {
+                const schedule = await fetchActiveSchedule(lab);
+                const courseLabel = schedule.course_name || schedule.course_code;
+                schedulePreview.innerText = `Active: ${schedule.course_code} - ${courseLabel}, ${schedule.start_time}-${schedule.end_time}`;
+            } catch (e) {
+                schedulePreview.innerText = e.message;
+            }
+        }
+
+        laboratorySelect.addEventListener('change', previewActiveSchedule);
+        attendanceModeSelect.addEventListener('change', () => {
+            const eventMode = attendanceModeSelect.value === 'event';
+            laboratorySelect.style.display = eventMode ? 'none' : 'block';
+            eventSelect.style.display = eventMode ? 'block' : 'none';
+            laboratoryLabel.innerText = eventMode ? 'Event' : 'Laboratory';
+            schedulePreview.innerText = eventMode ? 'Select an event attendance session.' : '';
+            if (!eventMode) previewActiveSchedule();
+        });
+        eventSelect.addEventListener('change', () => {
+            schedulePreview.innerText = eventSelect.value ? 'Event attendance mode active.' : 'Select an event attendance session.';
+        });
+
+        // --- STEP 1: START CLASS (Initializes camera so it is active immediately) ---
+        async function startClass() {
+            if (isClassActive) return;
+
+            // Try programmatically going fullscreen on click (works on Chrome/Android)
+            try {
+                if (document.documentElement.requestFullscreen) {
+                    await document.documentElement.requestFullscreen();
+                } else if (document.documentElement.webkitRequestFullscreen) {
+                    await document.documentElement.webkitRequestFullscreen();
+                } else if (document.documentElement.msRequestFullscreen) {
+                    await document.documentElement.msRequestFullscreen();
+                }
+            } catch (err) {
+                console.log("Fullscreen request ignored or failed:", err);
+            }
+
+            const eventMode = attendanceModeSelect.value === 'event';
+            currentEventSessionName = "";
+            if (eventMode) {
+                currentLaboratory = "";
+                currentSchedule = null;
+                currentEventSessionName = eventSelect.value;
+                if (!currentEventSessionName) {
+                    showToast("Please select an event first.", 'warning');
+                    return;
+                }
+                currentSessionName = currentEventSessionName;
+            } else {
+                currentLaboratory = laboratorySelect.value;
+                if (!currentLaboratory) {
+                    showToast("Please select this kiosk's laboratory first.", 'warning');
+                    return;
+                }
+
+                try {
+                    currentSchedule = await fetchActiveSchedule(currentLaboratory);
+                } catch (e) {
+                    showToast(e.message, 'error');
+                    return;
+                }
+
+                currentSessionName = currentSchedule.session_name;
+            }
+
+            // Set UI State & LocalStorage Persistence
+            isClassActive = true;
+            localStorage.setItem('isClassActive', 'true');
+            localStorage.setItem('currentSessionName', currentSessionName);
+            localStorage.setItem('currentLaboratory', currentLaboratory);
+            localStorage.setItem('currentSchedule', JSON.stringify(currentSchedule));
+            localStorage.setItem('currentEventSessionName', currentEventSessionName);
+            localStorage.setItem('attendanceMode', attendanceModeSelect.value);
+            localStorage.setItem('selectedLaboratory', currentLaboratory);
+
+            startScreen.style.display = 'none';
+            dashboardContainer.style.display = 'flex';
+
+            sessionHeaderText.innerText = currentSessionName;
+            logsSubtitle.innerText = currentLaboratory ? `${currentLaboratory} schedule active. Camera initializing...` : `Event attendance active. Camera initializing...`;
+            logsList.innerHTML = '<div class="empty-logs" id="empty-logs">Waiting for attendance to start...</div>';
+
+            const success = await initCamera();
+            if (success) {
+                logsSubtitle.innerText = currentLaboratory ? `${currentLaboratory} schedule ongoing. Camera ready.` : `Event attendance ongoing. Camera ready.`;
+            } else {
+                logsSubtitle.innerText = "Camera initialization failed.";
+            }
+        }
+
+        // --- CAMERA INITIALIZATION helper ---
+        async function initCamera() {
+            if (cameraInitialized) return true;
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } });
+                video.srcObject = stream;
+
+                await new Promise((resolve) => {
+                    video.onloadedmetadata = () => {
+                        video.play();
+                        overlay.width = video.videoWidth;
+                        overlay.height = video.videoHeight;
+                        captureCanvas.width = 320;
+                        captureCanvas.height = 240;
+                        cameraInitialized = true;
+                        resolve();
+                    };
+                });
+
+                inactiveText.style.display = 'none';
+                video.style.display = 'block';
+                overlay.style.display = 'block';
+                return true;
+            } catch (err) {
+                console.error("Camera Error:", err);
+                inactiveText.innerHTML = "<div style='font-size: 3rem;'>🚫</div>Camera Error.<br>Please allow permissions.";
+                inactiveText.style.display = 'flex';
+                video.style.display = 'none';
+                overlay.style.display = 'none';
+                cameraInitialized = false;
+                return false;
+            }
+        }
+
+        // --- STEP 2: START / PAUSE ATTENDANCE (Starts/stops WebSocket logging) ---
+        async function toggleAttendance() {
+            if (!isClassActive) return;
+
+            if (!isAttendanceRunning) {
+                // STARTING ATTENDANCE (LOGGING)
+                isAttendanceRunning = true;
+                localStorage.setItem('isAttendanceRunning', 'true');
+                btnAttendance.innerText = "⏸ PAUSE ATTENDANCE";
+                btnAttendance.classList.add("active");
+
+                logsSubtitle.innerText = "Scanning in progress...";
+
+                // Ensure camera is active
+                const camSuccess = await initCamera();
+                if (!camSuccess) {
+                    isAttendanceRunning = false;
+                    localStorage.setItem('isAttendanceRunning', 'false');
+                    btnAttendance.innerText = "▶ START ATTENDANCE";
+                    btnAttendance.classList.remove("active");
+                    return;
+                }
+
+                // Highlight active panel
+                cameraPanel.classList.add("active");
+                liveBadge.style.display = 'block';
+
+                // Connect WebSocket
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                ws = new WebSocket(`${protocol}//${window.location.host}/ws/authenticate`);
+
+                ws.onopen = () => {
+                    sendNextFrame();
+                };
+
+                ws.onmessage = (event) => {
+                    if (!isAttendanceRunning) return;
+
+                    const response = JSON.parse(event.data);
+
+                    if (response.bbox) {
+                        let color = '#3498db'; // blue for scanning
+                        let label = "SCANNING...";
+
+                        if (response.color === 'red') {
+                            label = "UNAUTHORIZED";
+                            color = '#e74c3c'; // red
+                        } else if (response.color === 'yellow') {
+                            label = "IDENTIFYING...";
+                            color = '#f1c40f'; // yellow
+                        } else if (response.status === 'completed' || response.color === 'orange') {
+                            label = `${response.user || "Student"} - DONE`;
+                            color = '#e67e22'; // orange
+                        } else if (response.status === 'success') {
+                            const actionType = response.type === 'TIME IN' ? 'IN' : 'OUT';
+                            label = `${response.user || "Student"} - ${actionType}`;
+                            color = '#2ecc71'; // green
+                        }
+
+                        drawOverlay(response.bbox, label, color);
+                    } else {
+                        ctxOverlay.clearRect(0, 0, overlay.width, overlay.height);
+                    }
+
+                    if (response.status === 'success' || response.status === 'completed') {
+                        const studentName = response.user || "Student";
+                        const logType = response.type || (response.status === 'completed' ? 'COMPLETED' : 'TIME IN');
+
+                        if (studentName !== lastLoggedName) {
+                            addLogEntry(studentName, logType);
+                            lastLoggedName = studentName;
+                        }
+
+                        // Flash Green Panel
+                        cameraPanel.style.borderColor = "#2ecc71";
+                        cameraPanel.style.boxShadow = "0 0 40px rgba(46, 204, 113, 0.4)";
+
+                        setTimeout(() => {
+                            cameraPanel.style.borderColor = "var(--usjr-green)";
+                            cameraPanel.style.boxShadow = "0 0 30px rgba(14, 102, 85, 0.2)";
+                        }, 1000);
+
+                        // Stop attendance immediately after a single success to only log once!
+                        stopAttendanceAfterLog();
+
+                    } else {
+                        // Keep scanning immediately
+                        sendNextFrame();
+                    }
+                };
+
+            } else {
+                pauseAttendance();
+            }
+        }
+
+        // --- PAUSE / STOP ATTENDANCE helpers ---
+        function pauseAttendance() {
+            isAttendanceRunning = false;
+            localStorage.setItem('isAttendanceRunning', 'false');
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+
+            btnAttendance.innerText = "▶ START ATTENDANCE";
+            btnAttendance.classList.remove("active");
+
+            cameraPanel.classList.remove("active");
+            liveBadge.style.display = 'none';
+            logsSubtitle.innerText = "Attendance paused. Camera active.";
+            ctxOverlay.clearRect(0, 0, overlay.width, overlay.height);
+        }
+
+        function stopAttendanceAfterLog() {
+            isAttendanceRunning = false;
+            localStorage.setItem('isAttendanceRunning', 'false');
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+
+            btnAttendance.innerText = "▶ START ATTENDANCE";
+            btnAttendance.classList.remove("active");
+
+            cameraPanel.classList.remove("active");
+            liveBadge.style.display = 'none';
+            logsSubtitle.innerText = "Logged successfully! Camera active.";
+            ctxOverlay.clearRect(0, 0, overlay.width, overlay.height);
+            lastLoggedName = null;
+        }
+
+        // --- STEP 3: END CLASS ---
+        function endClass() {
+            if (!isClassActive) return;
+
+            isClassActive = false;
+            isAttendanceRunning = false;
+
+            // Wipe persistent tokens
+            localStorage.removeItem('isClassActive');
+            localStorage.removeItem('currentSessionName');
+            localStorage.removeItem('currentLaboratory');
+            localStorage.removeItem('currentSchedule');
+            localStorage.removeItem('currentEventSessionName');
+            localStorage.removeItem('attendanceMode');
+            localStorage.removeItem('isAttendanceRunning');
+
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+
+            // Stop Camera Track completely
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+                cameraInitialized = false;
+            }
+
+            // Reset UI
+            dashboardContainer.style.display = 'none';
+            startScreen.style.display = 'flex';
+
+            btnAttendance.innerText = "▶ START ATTENDANCE";
+            btnAttendance.classList.remove("active");
+            cameraPanel.classList.remove("active");
+            cameraPanel.style.boxShadow = "0 10px 40px rgba(0,0,0,0.05)";
+            video.style.display = 'none';
+            overlay.style.display = 'none';
+            inactiveText.style.display = 'flex';
+            inactiveText.innerHTML = `
+                <div style="font-size: 5rem; margin-bottom: 1rem; opacity: 0.5;">📷</div>
+                Camera Inactive<br>
+                <span style="font-size: 1.2rem; opacity: 0.7;">Press "Start Attendance" to turn on scanner</span>
+            `;
+            liveBadge.style.display = 'none';
+            ctxOverlay.clearRect(0, 0, overlay.width, overlay.height);
+
+            // Completely clear logs list and memory from the previous session
+            logsList.innerHTML = '<div class="empty-logs" id="empty-logs">Waiting for attendance to start...</div>';
+            lastLoggedName = null;
+            currentSchedule = null;
+        }
+
+        // Helpers
+        function sendNextFrame() {
+            if (!isAttendanceRunning || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+            ctxCapture.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height);
+            const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.4);
+
+            const evidenceCanvas = document.createElement('canvas');
+            evidenceCanvas.width = 160;
+            evidenceCanvas.height = 120;
+            const evidenceCtx = evidenceCanvas.getContext('2d');
+            evidenceCtx.drawImage(video, 0, 0, 160, 120);
+            const photoEvidence = evidenceCanvas.toDataURL('image/jpeg', 0.3);
+
+            ws.send(JSON.stringify({
+                image: dataUrl,
+                photo: photoEvidence,
+                session_name: currentSessionName,
+                laboratory: currentLaboratory,
+                event_session_name: currentEventSessionName
+            }));
+        }
+
+        function drawOverlay(bbox, label, colorHex) {
+            ctxOverlay.clearRect(0, 0, overlay.width, overlay.height);
+            if (!bbox) return;
+
+            const scaleX = overlay.width / captureCanvas.width;
+            const scaleY = overlay.height / captureCanvas.height;
+            const [x1, y1, x2, y2] = bbox;
+            const sx1 = x1 * scaleX;
+            const sy1 = y1 * scaleY;
+            const sw = (x2 - x1) * scaleX;
+            const sh = (y2 - y1) * scaleY;
+
+            // Mirror coordinate in JS to match mirrored video
+            const mirroredX = overlay.width - sx1 - sw;
+
+            // Draw bounding box
+            ctxOverlay.strokeStyle = colorHex;
+            ctxOverlay.lineWidth = 4;
+            ctxOverlay.strokeRect(mirroredX, sy1, sw, sh);
+
+            // Draw text background banner
+            ctxOverlay.fillStyle = colorHex;
+            ctxOverlay.fillRect(mirroredX, sy1 - 40, sw, 40);
+
+            // Draw text (white on colorful banner, correctly oriented!)
+            ctxOverlay.fillStyle = '#FFFFFF';
+            ctxOverlay.font = '700 18px "Outfit", sans-serif';
+            ctxOverlay.fillText(label, mirroredX + 10, sy1 - 14);
+        }
+
+        function addLogEntry(name, type) {
+            const emptyLogsEl = document.getElementById('empty-logs');
+            if (emptyLogsEl) emptyLogsEl.style.display = 'none';
+
+            const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+            // Standardize ID string for HTML selection
+            const safeId = "log-user-" + name.replace(/[^a-zA-Z0-9]/g, "-");
+            let item = document.getElementById(safeId);
+
+            if (item) {
+                // Item exists, update badges in place and move to the top
+                const badgeIn = item.querySelector('.badge-in');
+                const badgeOut = item.querySelector('.badge-out');
+                const timeIn = item.querySelector('.time-in');
+                const timeOut = item.querySelector('.time-out');
+
+                if (type === 'TIME IN') {
+                    badgeIn.style.display = 'inline-flex';
+                    timeIn.innerText = timeStr;
+                } else if (type === 'TIME OUT') {
+                    badgeOut.style.display = 'inline-flex';
+                    timeOut.innerText = timeStr;
+                } else if (type === 'COMPLETED') {
+                    badgeIn.style.display = 'inline-flex';
+                    badgeOut.style.display = 'inline-flex';
+                    timeOut.innerText = timeStr;
+                }
+
+                // Animate background flash to indicate recent activity
+                item.style.backgroundColor = "#E8F8F5";
+                setTimeout(() => {
+                    item.style.backgroundColor = "#FFFFFF";
+                }, 800);
+
+                // Move item to the very top
+                logsList.insertBefore(item, logsList.firstChild);
+            } else {
+                // Item does not exist, create new
+                item = document.createElement('div');
+                item.className = 'log-item';
+                item.id = safeId;
+
+                const showIn = (type === 'TIME IN' || type === 'COMPLETED') ? 'inline-flex' : 'none';
+                const showOut = (type === 'TIME OUT' || type === 'COMPLETED') ? 'inline-flex' : 'none';
+
+                const valIn = (type === 'TIME IN' || type === 'COMPLETED') ? timeStr : '--:--:--';
+                const valOut = (type === 'TIME OUT' || type === 'COMPLETED') ? timeStr : '--:--:--';
+
+                item.innerHTML = `
+                    <div class="log-icon">👤</div>
+                    <div style="flex-grow: 1;">
+                        <div class="log-name">${name}</div>
+                        <div class="log-badges">
+                            <span class="badge-in" style="display: ${showIn};">IN <span class="log-time time-in">${valIn}</span></span>
+                            <span class="badge-out" style="display: ${showOut};">OUT <span class="log-time time-out">${valOut}</span></span>
+                        </div>
+                    </div>
+                `;
+
+                logsList.insertBefore(item, logsList.firstChild);
+            }
+        }
+
+        // --- SESSION PERSISTENCE & RESTORATION helpers ---
+        function restoreLogEntry(log) {
+            const logsList = document.getElementById('logs-list');
+            const safeId = "log-user-" + `${log.first_name} ${log.last_name}`.replace(/[^a-zA-Z0-9]/g, "-");
+
+            let item = document.getElementById(safeId);
+            if (item) return;
+
+            item = document.createElement('div');
+            item.className = 'log-item';
+            item.id = safeId;
+
+            const timeInStr = log.time_in ? new Date(log.time_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '--:--:--';
+            const timeOutStr = log.time_out ? new Date(log.time_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '--:--:--';
+
+            const showIn = log.time_in ? 'inline-flex' : 'none';
+            const showOut = log.time_out ? 'inline-flex' : 'none';
+
+            item.innerHTML = `
+                <div class="log-icon">👤</div>
+                <div style="flex-grow: 1;">
+                    <div class="log-name">${log.first_name} ${log.last_name}</div>
+                    <div class="log-badges">
+                        <span class="badge-in" style="display: ${showIn};">IN <span class="log-time time-in">${timeInStr}</span></span>
+                        <span class="badge-out" style="display: ${showOut};">OUT <span class="log-time time-out">${timeOutStr}</span></span>
+                    </div>
+                </div>
+            `;
+            logsList.appendChild(item);
+        }
+
+        async function checkAndRestoreSession() {
+            const savedIsClassActive = localStorage.getItem('isClassActive');
+            const savedSessionName = localStorage.getItem('currentSessionName');
+            const savedLaboratory = localStorage.getItem('currentLaboratory');
+            const savedSchedule = localStorage.getItem('currentSchedule');
+            const savedEventSessionName = localStorage.getItem('currentEventSessionName') || '';
+            const savedAttendanceMode = localStorage.getItem('attendanceMode') || 'class';
+            const savedIsAttendanceRunning = localStorage.getItem('isAttendanceRunning');
+
+            if (savedIsClassActive === 'true' && savedSessionName && (savedLaboratory || savedEventSessionName)) {
+                isClassActive = true;
+                currentSessionName = savedSessionName;
+                currentLaboratory = savedLaboratory;
+                currentEventSessionName = savedEventSessionName;
+                currentSchedule = savedSchedule ? JSON.parse(savedSchedule) : null;
+                attendanceModeSelect.value = savedAttendanceMode;
+                attendanceModeSelect.dispatchEvent(new Event('change'));
+
+                // Transition UI
+                startScreen.style.display = 'none';
+                dashboardContainer.style.display = 'flex';
+                sessionHeaderText.innerText = currentSessionName;
+                logsSubtitle.innerText = `Resuming ${currentLaboratory || 'event attendance'}. Camera initializing...`;
+
+                // Initialize camera stream
+                const camSuccess = await initCamera();
+                if (camSuccess) {
+                    logsSubtitle.innerText = `${currentLaboratory || 'Event'} attendance ongoing. Camera ready.`;
+
+                    // Fetch existing logs from backend to rebuild the logs list
+                    try {
+                        const logsUrl = `/api/session/logs?session_name=${encodeURIComponent(currentSessionName)}`;
+                        const res = await fetch(logsUrl);
+                        const data = await res.json();
+
+                        if (data.logs && data.logs.length > 0) {
+                            const emptyLogsEl = document.getElementById('empty-logs');
+                            if (emptyLogsEl) emptyLogsEl.style.display = 'none';
+
+                            // Rebuild DOM log items
+                            data.logs.forEach(log => {
+                                restoreLogEntry(log);
+                            });
+                        }
+                    } catch (e) {
+                        console.error("Error restoring session logs:", e);
+                    }
+
+                    // Resume scanning if it was running before refresh
+                    if (savedIsAttendanceRunning === 'true') {
+                        toggleAttendance();
+                    }
+                } else {
+                    logsSubtitle.innerText = "Camera initialization failed.";
+                }
+            }
+        }
+
+        Promise.all([loadLaboratories(), loadEvents()]).then(checkAndRestoreSession);
+    </script>
+</body>
+
+</html>

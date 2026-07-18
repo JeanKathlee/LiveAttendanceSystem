@@ -1,0 +1,11 @@
+ID,First Name,Last Name,Course Code,Section
+DEMO0001,Alex,Sample,IT101,A
+DEMO0001,Alex,Sample,CS202,B
+DEMO0002,Bianca,Demo,IT101,A
+DEMO0002,Bianca,Demo,PE101,D
+DEMO0003,Carlos,Example,IT101,A
+DEMO0003,Carlos,Example,MATH110,C
+DEMO0004,Dana,Student,CS202,B
+DEMO0005,Eli,Learner,CS202,B
+DEMO0006,Faye,Participant,MATH110,C
+DEMO0007,Gio,Registrant,MATH110,C

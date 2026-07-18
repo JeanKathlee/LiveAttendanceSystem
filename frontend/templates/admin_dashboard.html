@@ -1,0 +1,2510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Face Recognition</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar">
+        <h1>LIVE RECOGNITION SYSTEM</h1>
+        <div class="nav-links">
+            <a href="/authenticate">Live Attendance</a>
+            <a href="/admin/logout" style="color: var(--usjr-gold);">Logout {{ user_role|default("Admin")|title }}</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="glass-panel" style="max-width: 1000px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                <h2 style="color: var(--usjr-gold);">{% if user_role == "faculty" %}Faculty Student Management{% else %}System Administration{% endif %}</h2>
+                {% if user_role == "admin" %}
+                    <a href="/register" class="btn btn-accent" style="text-decoration: none;">Register New Face</a>
+                {% endif %}
+            </div>
+
+            <div class="tabs">
+                {% if user_role == "admin" %}
+                    <div class="tab active" onclick="switchTab('dashboard')" id="tab-dashboard">Dashboard</div>
+                    <div class="tab" onclick="switchTab('logs')" id="tab-logs">Attendance Logs</div>
+                    <div class="tab" onclick="switchTab('gallery')" id="tab-gallery">Photo Gallery</div>
+                    <div class="tab" onclick="switchTab('schedules')" id="tab-schedules">Schedules & Rosters</div>
+                    <div class="tab" onclick="switchTab('users')" id="tab-users">Registered Users</div>
+                    <div class="tab" onclick="switchTab('reports')" id="tab-reports">Reports</div>
+                    <div class="tab" onclick="switchTab('exports')" id="tab-exports">CSV Export</div>
+                    <div class="tab" onclick="switchTab('events')" id="tab-events">Event Attendance</div>
+                {% else %}
+                    <div class="tab active" onclick="switchTab('users')" id="tab-users">Students</div>
+                {% endif %}
+            </div>
+
+            <!-- Filters Bar -->
+            <div id="filters-bar" style="display: flex; gap: 1rem; margin-bottom: 1.5rem; background: #F1F3F5; padding: 1rem; border-radius: 8px; border: 1px solid var(--border-color);">
+                <div style="flex: 1;">
+                    <label style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;">Search by Name/ID</label>
+                    <input type="text" id="search-input" placeholder="Enter name or ID..." oninput="debounceSearch()" style="width: 100%; padding: 0.6rem; background: white; border: 1px solid #ccc; border-radius: 4px; color: black;">
+                </div>
+                <div style="width: 200px;">
+                    <label style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;">Filter by Date</label>
+                    <input type="date" id="date-filter" onchange="applyFilters()" style="width: 100%; padding: 0.6rem; background: white; border: 1px solid #ccc; border-radius: 4px; color: black;">
+                </div>
+                <div style="display: flex; align-items: flex-end;">
+                    <button class="btn btn-danger" onclick="clearFilters()" style="padding: 0.6rem 1rem;">Clear</button>
+                </div>
+            </div>
+
+            <!-- Dashboard Section -->
+            <div id="section-dashboard">
+                <div class="stats-grid" id="dashboard-widgets">
+                    <div class="stat-card"><span>Total Students</span><strong id="stat-total-students">0</strong></div>
+                    <div class="stat-card"><span>Total Courses</span><strong id="stat-total-courses">0</strong></div>
+                    <div class="stat-card"><span>Total Schedules</span><strong id="stat-total-schedules">0</strong></div>
+                    <div class="stat-card"><span>Today's Attendance</span><strong id="stat-today-attendance">0</strong></div>
+                    <div class="stat-card"><span>Active Classes</span><strong id="stat-active-classes">0</strong></div>
+                    <div class="stat-card"><span>Attendance Rate</span><strong id="stat-attendance-rate">0%</strong></div>
+                </div>
+                <div class="dashboard-row">
+                    <div class="dashboard-panel">
+                        <h3>Daily Attendance</h3>
+                        <div id="daily-chart" class="mini-chart"></div>
+                    </div>
+                    <div class="dashboard-panel">
+                        <h3>Recent Attendance Logs</h3>
+                        <div id="recent-dashboard-logs" class="recent-list">Loading...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Attendance Logs Section -->
+            <div id="section-logs" style="display: none;">
+                <div id="sessions-container">
+                    <div style="text-align: center; padding: 3rem; color: var(--text-muted);">Loading sessions...</div>
+                </div>
+                <div id="sessions-pagination" style="display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 2rem;"></div>
+            </div>
+
+            <!-- Gallery Section -->
+            <div id="section-gallery" style="display: none;">
+                <div id="gallery-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1.5rem;">
+                    <!-- Photos will be injected here -->
+                </div>
+                <div id="gallery-empty" style="display: none; text-align: center; padding: 3rem; color: var(--text-muted);">
+                    No evidence photos found for the selected criteria.
+                </div>
+                <div id="gallery-load-more" style="text-align: center; margin-top: 2rem; display: none;">
+                    <button class="btn btn-accent" onclick="loadMoreGallery()">Show More Photos</button>
+                </div>
+            </div>
+
+            <!-- Schedules and Course Rosters Section -->
+            <div id="section-schedules" style="display: none;">
+                <div class="schedule-management-card">
+                    <div class="schedule-management-header">
+                        <div>
+                            <h3>Schedules & Rosters</h3>
+                            <p>Manage offerings, enrolled students, and lab schedules from one workspace.</p>
+                        </div>
+                        <div class="schedule-note">
+                            Attendance opens 15 minutes before class and closes 15 minutes after class.
+                        </div>
+                    </div>
+
+                    <div class="setup-workflow">
+                        <div class="setup-title-row">
+                            <div>
+                                <h3>Class Setup Flow</h3>
+                                <p>Prepare the official school data once, then the kiosk handles daily attendance.</p>
+                            </div>
+                            <span class="setup-badge">One-time / term setup</span>
+                        </div>
+
+                        <div class="setup-step setup-step-term">
+                            <div class="setup-step-index">1</div>
+                            <div class="setup-step-body">
+                                <div class="setup-step-heading">
+                                    <h4>Set the active semester</h4>
+                                    <span>This controls which class schedules appear on the kiosk.</span>
+                                </div>
+                                <div class="term-strip">
+                                    <div>
+                                        <label>Semester</label>
+                                        <select id="term-semester">
+                                            <option value="1ST SEMESTER">1st Semester</option>
+                                            <option value="2ND SEMESTER">2nd Semester</option>
+                                            <option value="SUMMER">Summer</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label>School Year</label>
+                                        <input type="text" id="term-school-year" placeholder="2026-2027">
+                                    </div>
+                                    <button class="btn btn-accent" onclick="saveAcademicTerm()">Save Current Term</button>
+                                    <div>
+                                        <label>Schedule Term</label>
+                                        <select id="schedule-term-select" onchange="syncScheduleTermSelects()">
+                                            <option value="">Create or select a term first</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="setup-import-grid">
+                            <div class="setup-step">
+                                <div class="setup-step-index">2</div>
+                                <div class="setup-step-body">
+                                    <div class="setup-step-heading">
+                                        <h4>Upload course offerings</h4>
+                                        <span>Subject names and offer codes used by rosters and schedules.</span>
+                                    </div>
+                                    <div class="import-item">
+                                        <label>Course Offerings CSV</label>
+                                        <input type="file" id="course-offerings-file" accept=".csv">
+                                        <button class="btn btn-accent" onclick="uploadCourseOfferings()">Upload</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="setup-step">
+                                <div class="setup-step-index">3</div>
+                                <div class="setup-step-body">
+                                    <div class="setup-step-heading">
+                                        <h4>Upload class roster</h4>
+                                        <span>Students officially enrolled in each course offering.</span>
+                                    </div>
+                                    <div class="import-item">
+                                        <label>Course Roster CSV</label>
+                                        <input type="file" id="course-roster-file" accept=".csv">
+                                        <button class="btn btn-accent" onclick="uploadCourseRoster()">Upload</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="setup-step">
+                                <div class="setup-step-index">4</div>
+                                <div class="setup-step-body">
+                                    <div class="setup-step-heading">
+                                        <h4>Upload lab schedule</h4>
+                                        <span>Connects each course to its laboratory, day, and time.</span>
+                                    </div>
+                                    <div class="import-item">
+                                        <label>Lab Schedule CSV</label>
+                                        <input type="file" id="schedule-file" accept=".csv">
+                                        <button class="btn btn-accent" onclick="uploadSchedule()">Upload</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="schedule-crud-tabs">
+                        <button class="schedule-crud-tab active" id="crud-tab-offerings" onclick="switchScheduleCrudTab('offerings')">Offerings</button>
+                        <button class="schedule-crud-tab" id="crud-tab-rosters" onclick="switchScheduleCrudTab('rosters')">Course Roster</button>
+                        <button class="schedule-crud-tab" id="crud-tab-schedules" onclick="switchScheduleCrudTab('schedules')">Class Schedule</button>
+                    </div>
+
+                    <div class="schedule-crud-panel active" id="crud-panel-offerings">
+                    <div class="crud-panel-header">
+                        <h3>Course Offerings</h3>
+                        <span>Subject codes, course names, and offer codes used by rosters and schedules.</span>
+                    </div>
+                    <div class="crud-filter-bar">
+                        <input type="text" id="offering-filter" placeholder="Filter by subject code, course name, or offer code" oninput="renderOfferings()">
+                        <button class="btn" onclick="clearOfferingFilter()">Clear</button>
+                    </div>
+                    <div class="crud-form compact-form">
+                            <input type="hidden" id="offering-record-id">
+                            <input type="text" id="subject-code" placeholder="Subject Code">
+                            <input type="text" id="offering-name" placeholder="Course Name">
+                            <input type="text" id="offering-code" placeholder="Offer Code">
+                            <input type="text" id="offering-instructor" placeholder="Instructor">
+                            <input type="text" id="offering-room" placeholder="Room">
+                            <button class="btn btn-accent" onclick="saveOffering()">Save Offering</button>
+                            <button class="btn" onclick="resetOfferingForm()">Clear</button>
+                    </div>
+                    <div class="crud-table-wrap">
+                        <table id="offerings-table">
+                            <thead><tr><th>Subject Code</th><th>Course Name</th><th>Offer Code</th><th>Instructor</th><th>Room</th><th>Actions</th></tr></thead>
+                            <tbody><tr><td colspan="6">Loading...</td></tr></tbody>
+                        </table>
+                    </div>
+                    </div>
+
+                    <div class="schedule-crud-panel" id="crud-panel-rosters">
+                    <div class="crud-panel-header">
+                        <h3>Course Roster</h3>
+                        <span>Students allowed to attend a course offering.</span>
+                    </div>
+                    <div class="crud-filter-bar roster-filter-bar">
+                        <input type="text" id="roster-filter" placeholder="Filter by student name, ID, offer code, course, or section" oninput="renderRosterEntries()">
+                        <button class="btn" onclick="clearRosterFilter()">Clear</button>
+                    </div>
+                    <div class="crud-form roster-form">
+                            <input type="hidden" id="roster-record-id">
+                            <input type="text" id="roster-student-id" placeholder="Student ID">
+                            <input type="text" id="roster-first-name" placeholder="First Name if new">
+                            <input type="text" id="roster-last-name" placeholder="Last Name if new">
+                            <input type="text" id="roster-course-code" placeholder="Offer Code">
+                            <input type="text" id="roster-course-name" placeholder="Course Name optional">
+                            <input type="text" id="roster-section" placeholder="Section optional">
+                            <button class="btn btn-accent" onclick="saveRosterEntry()">Save Roster</button>
+                            <button class="btn" onclick="resetRosterForm()">Clear</button>
+                    </div>
+                    <div class="crud-table-wrap">
+                        <table id="rosters-table">
+                            <thead><tr><th>Student</th><th>ID</th><th>Offer Code</th><th>Course</th><th>Section</th><th>Actions</th></tr></thead>
+                            <tbody><tr><td colspan="6">Loading...</td></tr></tbody>
+                        </table>
+                    </div>
+                    </div>
+
+                    <div class="schedule-crud-panel" id="crud-panel-schedules">
+                    <div class="crud-panel-header">
+                        <h3>Class Schedule</h3>
+                        <span>Active lab schedule used by the kiosk.</span>
+                    </div>
+                    <div class="crud-filter-bar schedule-filter-bar">
+                        <input type="text" id="schedule-filter" placeholder="Filter by lab, offer code, course, or section" oninput="renderScheduleEntries()">
+                        <select id="schedule-day-filter" onchange="renderScheduleEntries()">
+                            <option value="">All Days</option>
+                            <option value="0">Monday</option>
+                            <option value="1">Tuesday</option>
+                            <option value="2">Wednesday</option>
+                            <option value="3">Thursday</option>
+                            <option value="4">Friday</option>
+                            <option value="5">Saturday</option>
+                            <option value="6">Sunday</option>
+                        </select>
+                        <button class="btn" onclick="clearScheduleFilter()">Clear</button>
+                    </div>
+                    <div class="crud-form schedule-form">
+                            <input type="hidden" id="schedule-record-id">
+                            <select id="schedule-term-id">
+                                <option value="">Semester / Year</option>
+                            </select>
+                            <input type="text" id="schedule-course-code" placeholder="Offer Code">
+                            <input type="text" id="schedule-course-name" placeholder="Course Name optional">
+                            <input type="text" id="schedule-section" placeholder="Section optional">
+                            <input type="text" id="schedule-laboratory" placeholder="Laboratory">
+                            <select id="schedule-weekday">
+                                <option value="0">Monday</option>
+                                <option value="1">Tuesday</option>
+                                <option value="2">Wednesday</option>
+                                <option value="3">Thursday</option>
+                                <option value="4">Friday</option>
+                                <option value="5">Saturday</option>
+                                <option value="6">Sunday</option>
+                            </select>
+                            <input type="time" id="schedule-start">
+                            <input type="time" id="schedule-end">
+                            <button class="btn btn-accent" onclick="saveScheduleEntry()">Save Schedule</button>
+                            <button class="btn" onclick="resetScheduleForm()">Clear</button>
+                    </div>
+                    <div class="crud-table-wrap">
+                        <table id="schedules-table">
+                            <thead><tr><th>Term</th><th>Laboratory</th><th>Day & Time</th><th>Offer Code</th><th>Course</th><th>Section</th><th>Actions</th></tr></thead>
+                            <tbody><tr><td colspan="7">Loading...</td></tr></tbody>
+                        </table>
+                    </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Users Section -->
+            <div id="section-users" style="display: none;">
+                <div style="margin-bottom: 1.5rem; display: flex; gap: 1rem; align-items: center; background: #F1F3F5; padding: 1.2rem; border-radius: 8px; border: 1px solid var(--border-color);">
+                    <div style="flex: 1;">
+                        <h3 style="margin-top: 0; color: var(--usjr-green); margin-bottom: 0.5rem; font-size: 1.1rem;">Manual Student Entry</h3>
+                        <p style="font-size: 0.85rem; color: var(--text-main); margin: 0;">Add a single student directly to the database without a CSV file.</p>
+                    </div>
+                    <div style="display: flex; gap: 0.5rem; align-items: center;">
+                        <input type="text" id="manual-id" placeholder="ID Number" style="padding: 0.5rem; border-radius: 4px; border: 1px solid #ccc; background: white; color: black; width: 120px;">
+                        <input type="text" id="manual-first" placeholder="First Name" style="padding: 0.5rem; border-radius: 4px; border: 1px solid #ccc; background: white; color: black; width: 120px;">
+                        <input type="text" id="manual-last" placeholder="Last Name" style="padding: 0.5rem; border-radius: 4px; border: 1px solid #ccc; background: white; color: black; width: 120px;">
+                        <input type="text" id="manual-program" placeholder="Program" style="padding: 0.5rem; border-radius: 4px; border: 1px solid #ccc; background: white; color: black; width: 120px;">
+                        <input type="text" id="manual-year" placeholder="Year" style="padding: 0.5rem; border-radius: 4px; border: 1px solid #ccc; background: white; color: black; width: 90px;">
+                        <input type="text" id="manual-photo" placeholder="Photo URL" style="padding: 0.5rem; border-radius: 4px; border: 1px solid #ccc; background: white; color: black; width: 130px;">
+                        <button class="btn btn-accent" onclick="addSingleStudent()">Add User</button>
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 1.5rem; display: flex; gap: 1rem; align-items: center; background: #F1F3F5; padding: 1.2rem; border-radius: 8px; border: 1px solid var(--border-color);">
+                    <div style="flex: 1;">
+                        <h3 style="margin-top: 0; color: var(--usjr-green); margin-bottom: 0.5rem; font-size: 1.1rem;">Import Master Roster</h3>
+                        <p style="font-size: 0.85rem; color: var(--text-main); margin: 0;">Upload a CSV file with headers: ID, First Name, Last Name.</p>
+                    </div>
+                    <div style="display: flex; gap: 1rem; align-items: center;">
+                        <input type="file" id="csv-file" accept=".csv" style="color: black; background: white; padding: 0.5rem; border-radius: 4px; border: 1px solid #ccc; cursor: pointer;">
+                        <button class="btn btn-accent" onclick="uploadRoster()">Upload CSV</button>
+                    </div>
+                </div>
+                <!-- Users Filter Bar -->
+                <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem; background: #F1F3F5; padding: 1rem; border-radius: 8px; border: 1px solid var(--border-color); align-items: flex-end; flex-wrap: wrap;">
+                    <div style="flex: 2; min-width: 250px;">
+                        <label style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;">Search Student Name / ID Number</label>
+                        <input type="text" id="user-search-input" placeholder="Search by name, ID number..." oninput="filterRoster()" style="width: 100%; padding: 0.6rem; background: white; border: 1px solid #ccc; border-radius: 4px; color: black; font-family: inherit;">
+                    </div>
+                    <div style="flex: 1; min-width: 180px;">
+                        <label style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;">Status Filter</label>
+                        <select id="user-status-filter" onchange="filterRoster()" style="width: 100%; padding: 0.6rem; background: white; border: 1px solid #ccc; border-radius: 4px; color: black; font-family: inherit; font-weight: 500; height: 38px; cursor: pointer;">
+                            <option value="all">📁 Show All Users</option>
+                            <option value="registered">🟢 Registered (Has Face)</option>
+                            <option value="pending">🟡 Pending (No Face)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <button class="btn btn-danger" onclick="clearUserFilters()" style="padding: 0.6rem 1.2rem; height: 38px;">Clear Filters</button>
+                    </div>
+                </div>
+
+                <table id="users-table">
+                    <thead>
+                        <tr>
+                            <th>First Name</th>
+                            <th>Last Name</th>
+                            <th>ID Number</th>
+                            <th>Program</th>
+                            <th>Year</th>
+                            <th>Registered At</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td colspan="8">Loading...</td></tr>
+                    </tbody>
+                </table>
+                <div id="users-load-more" style="text-align: center; margin-top: 1.5rem; display: none;">
+                    <button class="btn btn-accent" onclick="showMoreUsers()" style="padding: 0.6rem 1.5rem;">Show More Users</button>
+                </div>
+            </div>
+
+            <!-- Reports Section -->
+            <div id="section-reports" style="display: none;">
+                <div class="report-filter-grid">
+                    <input type="date" id="report-date">
+                    <input type="text" id="report-course" placeholder="Course code">
+                    <input type="text" id="report-room" placeholder="Room">
+                    <input type="text" id="report-student" placeholder="Student name or ID">
+                    <select id="report-status">
+                        <option value="">All Statuses</option>
+                        <option value="Present">Present</option>
+                        <option value="Late">Late</option>
+                        <option value="Incomplete">Incomplete</option>
+                    </select>
+                    <button class="btn btn-accent" onclick="loadReports()">Generate</button>
+                    <button class="btn" onclick="downloadReportCsv()">Download CSV</button>
+                </div>
+                <div class="crud-table-wrap">
+                    <table id="reports-table">
+                        <thead><tr><th>Date</th><th>Student</th><th>Course</th><th>Room</th><th>Time In</th><th>Time Out</th><th>Status</th></tr></thead>
+                        <tbody><tr><td colspan="7">Generate a report to view attendance records.</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- CSV Export Section -->
+            <div id="section-exports" style="display: none;">
+                <div class="export-grid">
+                    <button class="export-card" onclick="downloadNamedCsv('students')"><strong>Students</strong><span>Student list with face status</span></button>
+                    <button class="export-card" onclick="downloadNamedCsv('courses')"><strong>Courses</strong><span>Offer codes, names, instructors, rooms</span></button>
+                    <button class="export-card" onclick="downloadNamedCsv('schedules')"><strong>Schedules</strong><span>Lab schedules by term</span></button>
+                    <button class="export-card" onclick="downloadNamedCsv('enrollments')"><strong>Enrollments</strong><span>Course roster assignments</span></button>
+                    <button class="export-card" onclick="downloadReportCsv()"><strong>Attendance</strong><span>Filtered attendance report</span></button>
+                </div>
+            </div>
+
+            <!-- Event Attendance Section -->
+            <div id="section-events" style="display: none;">
+                <div class="crud-form event-form">
+                    <input type="hidden" id="event-record-id">
+                    <input type="text" id="event-name" placeholder="Event Name">
+                    <input type="text" id="event-venue" placeholder="Venue">
+                    <input type="date" id="event-date">
+                    <input type="time" id="event-start">
+                    <input type="time" id="event-end">
+                    <button class="btn btn-accent" onclick="saveEventEntry()">Save Event</button>
+                    <button class="btn" onclick="resetEventForm()">Clear</button>
+                </div>
+                <div class="crud-table-wrap">
+                    <table id="events-table">
+                        <thead><tr><th>Event</th><th>Venue</th><th>Date</th><th>Time</th><th>Attendance Session</th><th>Actions</th></tr></thead>
+                        <tbody><tr><td colspan="6">Loading events...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Evidence Modal -->
+    <div id="evidence-modal" class="modal-overlay" style="display: none;" onclick="closeModal()">
+        <div class="glass-panel modal-content" onclick="event.stopPropagation()">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem;">
+                <h3 style="color: var(--usjr-gold); margin: 0;">Attendance Evidence</h3>
+                <button class="btn btn-danger" style="padding: 0.2rem 0.6rem; border-radius: 50%;" onclick="closeModal()">×</button>
+            </div>
+            
+            <div id="evidence-container" style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+                <!-- Photos will be injected here -->
+            </div>
+            
+            <div id="evidence-info" style="margin-top: 1.5rem; text-align: center; color: var(--text-muted); font-size: 0.9rem;">
+                <p id="evidence-user-id"></p>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-stack" class="toast-stack"></div>
+
+    <div id="confirm-modal" class="modal-overlay" style="display: none;" onclick="resolveConfirm(false)">
+        <div class="confirm-card" onclick="event.stopPropagation()">
+            <div id="confirm-icon" class="confirm-icon">!</div>
+            <div>
+                <h3 id="confirm-title">Confirm Action</h3>
+                <p id="confirm-message">Are you sure?</p>
+            </div>
+            <div class="confirm-actions">
+                <button class="btn" onclick="resolveConfirm(false)">Cancel</button>
+                <button id="confirm-action-btn" class="btn btn-danger" onclick="resolveConfirm(true)">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            max-width: 600px;
+            width: 90%;
+            animation: modalFade 0.3s ease-out;
+        }
+        .confirm-card {
+            width: min(440px, 92vw);
+            background: #FFFFFF;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.25rem;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+            animation: modalFade 0.2s ease-out;
+            display: grid;
+            grid-template-columns: 44px 1fr;
+            gap: 1rem;
+            color: var(--text-main);
+        }
+        .confirm-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #FDEDEC;
+            color: var(--usjr-red);
+            font-weight: 800;
+            font-size: 1.2rem;
+        }
+        .confirm-card h3 {
+            margin: 0;
+            color: var(--usjr-green);
+            font-size: 1.15rem;
+        }
+        .confirm-card p {
+            margin: 0.4rem 0 0;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+        .confirm-actions {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.6rem;
+            margin-top: 0.5rem;
+        }
+        .toast-stack {
+            position: fixed;
+            right: 1rem;
+            bottom: 1rem;
+            z-index: 2000;
+            display: grid;
+            gap: 0.65rem;
+            width: min(380px, calc(100vw - 2rem));
+        }
+        .toast {
+            background: #FFFFFF;
+            border: 1px solid var(--border-color);
+            border-left: 5px solid var(--usjr-green);
+            border-radius: 8px;
+            padding: 0.85rem 1rem;
+            color: var(--text-main);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+            animation: toastIn 0.2s ease-out;
+            font-weight: 600;
+        }
+        .toast.error { border-left-color: var(--usjr-red); }
+        .toast.warning { border-left-color: var(--usjr-gold); }
+        .toast.success { border-left-color: var(--usjr-green); }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .stat-card {
+            background: #FFFFFF;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1rem;
+        }
+        .stat-card span {
+            display: block;
+            color: var(--text-muted);
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .stat-card strong {
+            display: block;
+            color: var(--usjr-green);
+            font-size: 1.8rem;
+            margin-top: 0.35rem;
+        }
+        .dashboard-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(280px, 0.8fr);
+            gap: 1rem;
+        }
+        .dashboard-panel {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1rem;
+            background: #FFFFFF;
+        }
+        .dashboard-panel h3 {
+            margin: 0 0 0.75rem;
+            color: var(--usjr-green);
+            font-size: 1rem;
+        }
+        .mini-chart {
+            display: flex;
+            align-items: end;
+            gap: 0.5rem;
+            height: 180px;
+            border-top: 1px solid var(--border-color);
+            padding-top: 1rem;
+        }
+        .chart-bar {
+            flex: 1;
+            min-width: 32px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            gap: 0.35rem;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.72rem;
+        }
+        .chart-bar-fill {
+            background: var(--usjr-green);
+            border-radius: 4px 4px 0 0;
+            min-height: 4px;
+        }
+        .recent-list {
+            display: grid;
+            gap: 0.5rem;
+        }
+        .recent-item {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.55rem 0;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.9rem;
+        }
+        .report-filter-grid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(120px, 1fr)) auto auto;
+            gap: 0.5rem;
+            align-items: center;
+            background: #F8F9FA;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .report-filter-grid input,
+        .report-filter-grid select {
+            min-width: 0;
+            padding: 0.55rem;
+            background: #FFFFFF;
+            border: 1px solid #CCC;
+            border-radius: 4px;
+            color: var(--text-main);
+            font-family: inherit;
+        }
+        .export-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 0.75rem;
+        }
+        .export-card {
+            text-align: left;
+            border: 1px solid var(--border-color);
+            background: #FFFFFF;
+            border-radius: 8px;
+            padding: 1rem;
+            cursor: pointer;
+            font-family: inherit;
+            color: var(--text-main);
+        }
+        .export-card:hover {
+            border-color: var(--usjr-green);
+            box-shadow: 0 8px 22px rgba(14, 102, 85, 0.08);
+        }
+        .export-card strong,
+        .export-card span {
+            display: block;
+        }
+        .export-card strong {
+            color: var(--usjr-green);
+            margin-bottom: 0.25rem;
+        }
+        .export-card span {
+            color: var(--text-muted);
+            font-size: 0.82rem;
+        }
+        .event-form {
+            grid-template-columns: minmax(160px, 1fr) minmax(140px, 1fr) 130px 110px 110px auto auto;
+            margin-bottom: 1rem;
+        }
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes modalFade {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .evidence-img-box {
+            background: rgba(0,0,0,0.3);
+            padding: 0.5rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            text-align: center;
+        }
+        .evidence-img-box img {
+            width: 240px;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 4px;
+            background: #222;
+        }
+        .evidence-img-box label {
+            display: block;
+            margin-top: 0.5rem;
+            font-weight: 600;
+            font-size: 0.8rem;
+            color: var(--usjr-gold);
+        }
+        .session-table-container tbody tr {
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .session-table-container tbody tr:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        /* Gallery Item Styles */
+        .gallery-item {
+            background: rgba(255,255,255,0.03);
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            transition: transform 0.2s, border-color 0.2s;
+            cursor: pointer;
+        }
+        .gallery-item:hover {
+            transform: scale(1.03);
+            border-color: var(--usjr-gold);
+        }
+        .gallery-img {
+            width: 100%;
+            height: 140px;
+            object-fit: cover;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .gallery-info {
+            padding: 0.8rem;
+            font-size: 0.85rem;
+        }
+        .gallery-name {
+            font-weight: 600;
+            color: var(--usjr-gold);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .gallery-time {
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            margin-top: 0.2rem;
+        }
+        .gallery-tag {
+            display: inline-block;
+            padding: 0.1rem 0.4rem;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            margin-top: 0.4rem;
+            text-transform: uppercase;
+        }
+        .tag-in { background: rgba(46, 204, 113, 0.2); color: #2ecc71; }
+        .tag-out { background: rgba(241, 196, 15, 0.2); color: #f1c40f; }
+
+        /* Session Card Styles */
+        .session-card {
+            background: #FFFFFF;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .session-card:hover {
+            border-color: var(--usjr-green);
+            box-shadow: 0 6px 24px rgba(14, 102, 85, 0.08);
+        }
+        .session-header {
+            padding: 1.2rem 1.5rem;
+            background: rgba(14, 102, 85, 0.05); /* Premium soft green tint */
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.2s;
+        }
+        .session-header:hover {
+            background: rgba(14, 102, 85, 0.1);
+        }
+        .session-title-group {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+        .session-title-icon {
+            font-size: 1.3rem;
+        }
+        .session-title-text {
+            font-weight: 700;
+            color: var(--usjr-green); /* Highly legible deep green */
+            font-size: 1.1rem;
+            letter-spacing: 0.5px;
+        }
+        .session-badge {
+            background: var(--usjr-green);
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            box-shadow: 0 2px 8px rgba(14, 102, 85, 0.15);
+        }
+        .session-table-container {
+            padding: 1.2rem;
+            background: #FFFFFF;
+            transition: all 0.3s ease-in-out;
+        }
+        .schedule-management-card {
+            background: #FFFFFF;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .schedule-management-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .schedule-management-header h3,
+        .crud-panel-header h3 {
+            margin: 0;
+            color: var(--usjr-green);
+            font-size: 1.05rem;
+        }
+        .schedule-management-header p,
+        .crud-panel-header span {
+            display: block;
+            margin: 0.25rem 0 0;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+        .schedule-note {
+            max-width: 320px;
+            color: var(--text-main);
+            font-size: 0.85rem;
+            line-height: 1.4;
+            background: #F1F3F5;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 0.75rem;
+        }
+        .setup-workflow {
+            border-bottom: 1px solid var(--border-color);
+            background: #FBFCFC;
+            padding: 1rem;
+        }
+        .setup-title-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            align-items: center;
+            margin-bottom: 0.9rem;
+        }
+        .setup-title-row h3 {
+            margin: 0;
+            color: var(--usjr-green);
+            font-size: 1rem;
+        }
+        .setup-title-row p {
+            margin: 0.2rem 0 0;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+        }
+        .setup-badge {
+            white-space: nowrap;
+            background: #E8F8F5;
+            color: #117864;
+            border: 1px solid #A3E4D7;
+            border-radius: 999px;
+            padding: 0.35rem 0.65rem;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+        .setup-import-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.75rem;
+        }
+        .setup-step {
+            display: grid;
+            grid-template-columns: 34px minmax(0, 1fr);
+            gap: 0.75rem;
+            align-items: start;
+            background: #FFFFFF;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.85rem;
+        }
+        .setup-step-term {
+            margin-bottom: 0.75rem;
+        }
+        .setup-step-index {
+            width: 34px;
+            height: 34px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: var(--usjr-green);
+            color: #FFFFFF;
+            font-weight: 800;
+            line-height: 1;
+        }
+        .setup-step-heading {
+            margin-bottom: 0.65rem;
+        }
+        .setup-step-heading h4 {
+            margin: 0;
+            color: var(--text-main);
+            font-size: 0.95rem;
+        }
+        .setup-step-heading span {
+            display: block;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            margin-top: 0.2rem;
+            line-height: 1.35;
+        }
+        .term-strip {
+            display: grid;
+            grid-template-columns: 170px 170px auto minmax(220px, 1fr);
+            gap: 0.75rem;
+            align-items: end;
+        }
+        .term-strip label {
+            display: block;
+            color: var(--text-muted);
+            font-size: 0.78rem;
+            font-weight: 600;
+            margin-bottom: 0.3rem;
+            text-transform: uppercase;
+        }
+        .term-strip input,
+        .term-strip select {
+            width: 100%;
+            min-width: 0;
+            padding: 0.55rem;
+            background: #FFFFFF;
+            border: 1px solid #CCC;
+            border-radius: 4px;
+            color: var(--text-main);
+            font-family: inherit;
+        }
+        .import-item {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 0.5rem;
+            align-items: end;
+        }
+        .import-item label {
+            grid-column: 1 / -1;
+            color: var(--text-muted);
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .import-item input,
+        .crud-form input,
+        .crud-form select {
+            min-width: 0;
+            padding: 0.55rem;
+            background: #FFFFFF;
+            border: 1px solid #CCC;
+            border-radius: 4px;
+            color: var(--text-main);
+            font-family: inherit;
+        }
+        .schedule-crud-tabs {
+            display: flex;
+            gap: 0.5rem;
+            border-bottom: 1px solid var(--border-color);
+            padding: 0 1rem;
+            background: #F8F9FA;
+        }
+        .schedule-crud-tab {
+            border: 1px solid transparent;
+            border-bottom: none;
+            background: transparent;
+            color: var(--text-main);
+            padding: 0.75rem 1rem;
+            border-radius: 8px 8px 0 0;
+            cursor: pointer;
+            font-weight: 700;
+            font-family: inherit;
+        }
+        .schedule-crud-tab.active {
+            background: #FFFFFF;
+            border-color: var(--border-color);
+            color: var(--usjr-green);
+            position: relative;
+            top: 1px;
+        }
+        .schedule-crud-panel {
+            display: none;
+            background: #FFFFFF;
+            padding: 1rem;
+        }
+        .schedule-crud-panel.active {
+            display: block;
+        }
+        .crud-panel-header {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            align-items: baseline;
+            margin-bottom: 1rem;
+        }
+        .crud-form {
+            display: grid;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .crud-filter-bar {
+            display: grid;
+            grid-template-columns: minmax(220px, 1fr) auto;
+            gap: 0.5rem;
+            align-items: center;
+            background: #F8F9FA;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+        .crud-filter-bar input,
+        .crud-filter-bar select {
+            min-width: 0;
+            padding: 0.55rem;
+            background: #FFFFFF;
+            border: 1px solid #CCC;
+            border-radius: 4px;
+            color: var(--text-main);
+            font-family: inherit;
+        }
+        .schedule-filter-bar {
+            grid-template-columns: minmax(220px, 1fr) 170px auto;
+        }
+        .compact-form {
+            grid-template-columns: 120px minmax(190px, 1fr) 120px 140px 110px auto auto;
+        }
+        .roster-form {
+            grid-template-columns: repeat(6, minmax(110px, 1fr)) auto auto;
+        }
+        .schedule-form {
+            grid-template-columns: repeat(8, minmax(100px, 1fr)) auto auto;
+        }
+        .crud-table-wrap {
+            max-height: 360px;
+            overflow: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+        }
+        .crud-table-wrap table {
+            margin: 0;
+        }
+        @media (max-width: 900px) {
+            .schedule-management-header,
+            .crud-panel-header,
+            .setup-title-row {
+                align-items: stretch;
+                flex-direction: column;
+            }
+            .setup-import-grid {
+                grid-template-columns: 1fr;
+            }
+            .term-strip {
+                grid-template-columns: 1fr;
+            }
+            .compact-form,
+            .roster-form,
+            .schedule-form,
+            .crud-filter-bar,
+            .schedule-filter-bar,
+            .stats-grid,
+            .dashboard-row,
+            .report-filter-grid,
+            .event-form {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+
+    <script>
+        const USER_ROLE = "{{ user_role|default('admin') }}";
+        const IS_ADMIN = USER_ROLE === "admin";
+        let currentActiveTab = IS_ADMIN ? 'dashboard' : 'users';
+        let searchTimeout = null;
+        let courseOfferings = [];
+        let courseRosters = [];
+        let classSchedules = [];
+        let events = [];
+        let academicTerms = [];
+        let pendingConfirmResolver = null;
+        const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+        function showToast(message, type = 'info') {
+            const stack = document.getElementById('toast-stack');
+            if (!stack) return;
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            stack.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(10px)';
+                toast.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+                setTimeout(() => toast.remove(), 220);
+            }, 3600);
+        }
+
+        function showConfirm({ title = 'Confirm Action', message = 'Are you sure?', confirmText = 'Confirm' } = {}) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            document.getElementById('confirm-action-btn').textContent = confirmText;
+            modal.style.display = 'flex';
+            return new Promise(resolve => {
+                pendingConfirmResolver = resolve;
+            });
+        }
+
+        function resolveConfirm(value) {
+            const modal = document.getElementById('confirm-modal');
+            modal.style.display = 'none';
+            if (pendingConfirmResolver) {
+                pendingConfirmResolver(value);
+                pendingConfirmResolver = null;
+            }
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, char => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[char]));
+        }
+
+        function formatLaboratory(value) {
+            const clean = String(value || '').trim();
+            if (!clean) return 'Laboratory';
+            return clean.toLowerCase().startsWith('laboratory ')
+                ? clean.replace(/^laboratory\s+/i, 'Laboratory ')
+                : `Laboratory ${clean.toUpperCase()}`;
+        }
+
+        function formatTimeRange(start, end) {
+            const toDisplay = (value) => {
+                if (!value) return '';
+                const [hourRaw, minute] = value.split(':');
+                let hour = Number(hourRaw);
+                const suffix = hour >= 12 ? 'PM' : 'AM';
+                hour = hour % 12 || 12;
+                return `${hour}:${minute} ${suffix}`;
+            };
+            return `${toDisplay(start)} - ${toDisplay(end)}`;
+        }
+
+        async function sendJson(url, method, payload = null) {
+            const options = { method, headers: { 'Content-Type': 'application/json' } };
+            if (payload) options.body = JSON.stringify(payload);
+            const res = await fetch(url, options);
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.detail || "Request failed");
+            return data;
+        }
+
+        function switchTab(tabName) {
+            if (!IS_ADMIN && tabName !== 'users') return;
+            currentActiveTab = tabName;
+            
+            // UI Toggle
+            ['dashboard', 'logs', 'gallery', 'schedules', 'users', 'reports', 'exports', 'events'].forEach(t => {
+                const tabEl = document.getElementById('tab-' + t);
+                const secEl = document.getElementById('section-' + t);
+                if (tabEl) tabEl.classList.remove('active');
+                if (secEl) secEl.style.display = 'none';
+            });
+            
+            const activeTab = document.getElementById('tab-' + tabName);
+            const activeSection = document.getElementById('section-' + tabName);
+            if (activeTab) activeTab.classList.add('active');
+            if (activeSection) activeSection.style.display = 'block';
+            
+            // Hide filters for tabs that do not use attendance log filters
+            document.getElementById('filters-bar').style.display = (tabName === 'logs' || tabName === 'gallery') ? 'flex' : 'none';
+            
+            applyFilters();
+        }
+
+        function debounceSearch() {
+            if (searchTimeout) clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(applyFilters, 400);
+        }
+        let currentSessionPage = 1;
+
+        function clearFilters() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('date-filter').value = '';
+            currentSessionPage = 1;
+            applyFilters(false);
+        }
+
+        let galleryOffset = 0;
+
+        function applyFilters(resetPage = true) {
+            if (resetPage) currentSessionPage = 1;
+            const date = document.getElementById('date-filter').value;
+            const search = document.getElementById('search-input').value;
+            
+            if (currentActiveTab === 'dashboard') loadDashboard();
+            if (currentActiveTab === 'logs') loadLogs(date, search);
+            if (currentActiveTab === 'gallery') {
+                galleryOffset = 0;
+                document.getElementById('gallery-grid').innerHTML = '';
+                loadGallery(date, search);
+            }
+            if (currentActiveTab === 'users') loadUsers();
+            if (currentActiveTab === 'schedules') loadScheduleManagement();
+            if (currentActiveTab === 'reports') loadReports();
+            if (currentActiveTab === 'events') loadEvents();
+        }
+
+        async function loadDashboard() {
+            try {
+                const res = await fetch('/api/dashboard/stats');
+                const data = await res.json();
+                document.getElementById('stat-total-students').innerText = data.total_students || 0;
+                document.getElementById('stat-total-courses').innerText = data.total_courses || 0;
+                document.getElementById('stat-total-schedules').innerText = data.total_schedules || 0;
+                document.getElementById('stat-today-attendance').innerText = data.todays_attendance || 0;
+                document.getElementById('stat-active-classes').innerText = data.active_classes || 0;
+                document.getElementById('stat-attendance-rate').innerText = `${data.attendance_rate || 0}%`;
+
+                const chart = document.getElementById('daily-chart');
+                const daily = data.daily_attendance || [];
+                const maxCount = Math.max(1, ...daily.map(item => item.count || 0));
+                chart.innerHTML = daily.length ? daily.map(item => {
+                    const h = Math.max(4, Math.round(((item.count || 0) / maxCount) * 130));
+                    const label = new Date(item.date).toLocaleDateString([], { month: 'short', day: 'numeric' });
+                    return `<div class="chart-bar"><div class="chart-bar-fill" style="height:${h}px"></div><strong>${item.count}</strong><span>${label}</span></div>`;
+                }).join('') : '<div style="color: var(--text-muted);">No attendance data yet.</div>';
+
+                const recent = document.getElementById('recent-dashboard-logs');
+                const logs = data.recent_logs || [];
+                recent.innerHTML = logs.length ? logs.map(log => {
+                    const t = new Date(log.timestamp).toLocaleString();
+                    return `<div class="recent-item"><div><strong>${escapeHtml(log.student_name)}</strong><br><span>${escapeHtml(log.course_code || 'Attendance')} ${escapeHtml(log.room || '')}</span></div><div>${escapeHtml(log.log_type)}<br><span>${t}</span></div></div>`;
+                }).join('') : 'No recent logs yet.';
+            } catch (e) {
+                showToast('Failed to load dashboard statistics.', 'error');
+            }
+        }
+
+        function reportQueryString() {
+            const params = new URLSearchParams();
+            const map = {
+                date: 'report-date',
+                course: 'report-course',
+                room: 'report-room',
+                student: 'report-student',
+                status: 'report-status'
+            };
+            Object.entries(map).forEach(([key, id]) => {
+                const value = document.getElementById(id)?.value || '';
+                if (value) params.set(key, value);
+            });
+            return params.toString();
+        }
+
+        async function loadReports() {
+            const tbody = document.querySelector('#reports-table tbody');
+            if (!tbody) return;
+            tbody.innerHTML = '<tr><td colspan="7">Loading report...</td></tr>';
+            try {
+                const res = await fetch(`/api/reports/attendance?${reportQueryString()}`);
+                const data = await res.json();
+                const rows = data.rows || [];
+                if (!rows.length) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:1rem;">No attendance records found.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = rows.map(row => `
+                    <tr>
+                        <td>${escapeHtml(row.date)}</td>
+                        <td>${escapeHtml(row.student_name)}<br><span style="color: var(--text-muted);">${escapeHtml(row.student_id)}</span></td>
+                        <td>${escapeHtml(row.course || '-')}<br><span style="color: var(--text-muted);">${escapeHtml(row.course_name || '')}</span></td>
+                        <td>${escapeHtml(row.room || '-')}</td>
+                        <td>${row.time_in ? new Date(row.time_in).toLocaleTimeString() : '-'}</td>
+                        <td>${row.time_out ? new Date(row.time_out).toLocaleTimeString() : '-'}</td>
+                        <td><span class="gallery-tag ${row.status === 'Late' ? 'tag-out' : 'tag-in'}">${escapeHtml(row.status)}</span></td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="7" style="color: var(--usjr-red);">Failed to load report.</td></tr>';
+            }
+        }
+
+        function downloadReportCsv() {
+            const query = reportQueryString();
+            window.location.href = `/api/reports/attendance.csv${query ? '?' + query : ''}`;
+        }
+
+        function downloadNamedCsv(kind) {
+            window.location.href = `/api/export/${kind}.csv`;
+        }
+
+        async function loadEvents() {
+            const tbody = document.querySelector('#events-table tbody');
+            if (!tbody) return;
+            tbody.innerHTML = '<tr><td colspan="6">Loading events...</td></tr>';
+            try {
+                const res = await fetch('/api/admin/events');
+                const data = await res.json();
+                events = data.events || [];
+                if (!events.length) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1rem;">No event attendance sessions yet.</td></tr>';
+                    return;
+                }
+                tbody.innerHTML = events.map(eventItem => `
+                    <tr>
+                        <td>${escapeHtml(eventItem.event_name)}</td>
+                        <td>${escapeHtml(eventItem.venue)}</td>
+                        <td>${escapeHtml(eventItem.event_date)}</td>
+                        <td>${escapeHtml(formatTimeRange(eventItem.start_time, eventItem.end_time))}</td>
+                        <td style="font-size:0.82rem;">${escapeHtml(eventItem.session_name)}</td>
+                        <td>
+                            <button class="btn btn-accent" style="padding:0.35rem 0.7rem; font-size:0.8rem;" onclick="editEventEntry(${eventItem.id})">Edit</button>
+                            <button class="btn" style="padding:0.35rem 0.7rem; font-size:0.8rem;" onclick="copyEventSession(${eventItem.id})">Copy Session</button>
+                            <button class="btn btn-danger" style="padding:0.35rem 0.7rem; font-size:0.8rem;" onclick="deleteEventEntry(${eventItem.id})">Delete</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="6" style="color: var(--usjr-red);">Failed to load events.</td></tr>';
+            }
+        }
+
+        function resetEventForm() {
+            document.getElementById('event-record-id').value = '';
+            document.getElementById('event-name').value = '';
+            document.getElementById('event-venue').value = '';
+            document.getElementById('event-date').value = '';
+            document.getElementById('event-start').value = '';
+            document.getElementById('event-end').value = '';
+        }
+
+        function editEventEntry(id) {
+            const eventItem = events.find(item => item.id === id);
+            if (!eventItem) return;
+            document.getElementById('event-record-id').value = eventItem.id;
+            document.getElementById('event-name').value = eventItem.event_name || '';
+            document.getElementById('event-venue').value = eventItem.venue || '';
+            document.getElementById('event-date').value = eventItem.event_date || '';
+            document.getElementById('event-start').value = eventItem.start_time || '';
+            document.getElementById('event-end').value = eventItem.end_time || '';
+            document.getElementById('event-name').focus();
+        }
+
+        async function saveEventEntry() {
+            const id = document.getElementById('event-record-id').value;
+            const payload = {
+                event_name: document.getElementById('event-name').value.trim(),
+                venue: document.getElementById('event-venue').value.trim(),
+                event_date: document.getElementById('event-date').value,
+                start_time: document.getElementById('event-start').value,
+                end_time: document.getElementById('event-end').value
+            };
+            try {
+                await sendJson(id ? `/api/admin/events/${id}` : '/api/admin/events', id ? 'PUT' : 'POST', payload);
+                resetEventForm();
+                showToast('Event attendance session saved.', 'success');
+                await loadEvents();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function deleteEventEntry(id) {
+            const confirmed = await showConfirm({
+                title: 'Delete Event',
+                message: 'Delete this event attendance session?',
+                confirmText: 'Delete'
+            });
+            if (!confirmed) return;
+            try {
+                await sendJson(`/api/admin/events/${id}`, 'DELETE');
+                showToast('Event deleted.', 'success');
+                await loadEvents();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function copyEventSession(id) {
+            const eventItem = events.find(item => item.id === id);
+            if (!eventItem) return;
+            try {
+                await navigator.clipboard.writeText(eventItem.session_name);
+                showToast('Event session name copied.', 'success');
+            } catch (e) {
+                showToast(eventItem.session_name, 'success');
+            }
+        }
+
+        async function loadScheduleManagement() {
+            if (!IS_ADMIN) return;
+            await loadAcademicTerms();
+            await Promise.all([loadOfferings(), loadRosterEntries(), loadScheduleEntries()]);
+        }
+
+        async function loadAcademicTerms() {
+            try {
+                const res = await fetch('/api/admin/academic-terms');
+                const data = await res.json();
+                academicTerms = data.terms || [];
+                renderAcademicTermSelects();
+            } catch (e) {
+                showToast('Failed to load academic terms.', 'error');
+            }
+        }
+
+        function renderAcademicTermSelects() {
+            const importSelect = document.getElementById('schedule-term-select');
+            const formSelect = document.getElementById('schedule-term-id');
+            if (!importSelect || !formSelect) return;
+            const options = academicTerms.length
+                ? academicTerms.map(term => `<option value="${term.id}">${escapeHtml(term.label)}${term.is_current ? ' (Current)' : ''}</option>`).join('')
+                : '<option value="">Create or select a term first</option>';
+            importSelect.innerHTML = options;
+            formSelect.innerHTML = `<option value="">Semester / Year</option>${options}`;
+            const current = academicTerms.find(term => term.is_current) || academicTerms[0];
+            if (current) {
+                importSelect.value = String(current.id);
+                formSelect.value = String(current.id);
+            }
+        }
+
+        function syncScheduleTermSelects() {
+            const value = document.getElementById('schedule-term-select').value;
+            const formSelect = document.getElementById('schedule-term-id');
+            if (formSelect && value) formSelect.value = value;
+        }
+
+        async function saveAcademicTerm() {
+            const semester = document.getElementById('term-semester').value;
+            const schoolYear = document.getElementById('term-school-year').value.trim();
+            if (!schoolYear) {
+                showToast('Please enter the school year before saving a term.', 'warning');
+                return;
+            }
+            try {
+                const data = await sendJson('/api/admin/academic-terms', 'POST', {
+                    semester,
+                    school_year: schoolYear,
+                    is_current: true
+                });
+                showToast(data.message, 'success');
+                await loadAcademicTerms();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        function switchScheduleCrudTab(tabName) {
+            ['offerings', 'rosters', 'schedules'].forEach(name => {
+                const tab = document.getElementById('crud-tab-' + name);
+                const panel = document.getElementById('crud-panel-' + name);
+                if (tab) tab.classList.toggle('active', name === tabName);
+                if (panel) panel.classList.toggle('active', name === tabName);
+            });
+        }
+
+        async function loadOfferings() {
+            const tbody = document.querySelector('#offerings-table tbody');
+            if (!tbody) return;
+            tbody.innerHTML = '<tr><td colspan="4">Loading...</td></tr>';
+            try {
+                const res = await fetch('/api/admin/course-offerings');
+                const data = await res.json();
+                courseOfferings = data.offerings || [];
+                renderOfferings();
+            } catch (e) {
+                tbody.innerHTML = `<tr><td colspan="4" style="color: var(--usjr-red);">Failed to load offerings: ${escapeHtml(e.message)}</td></tr>`;
+            }
+        }
+
+        function renderOfferings() {
+            const tbody = document.querySelector('#offerings-table tbody');
+            if (!tbody) return;
+            const query = (document.getElementById('offering-filter')?.value || '').toLowerCase().trim();
+            const filtered = courseOfferings.filter(item => {
+                const haystack = `${item.subject_code || ''} ${item.course_name} ${item.offer_code} ${item.instructor || ''} ${item.room || ''}`.toLowerCase();
+                return !query || haystack.includes(query);
+            });
+            if (!courseOfferings.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 1rem;">No course offerings yet.</td></tr>';
+                return;
+            }
+            if (!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 1rem;">No offerings match the current filter.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = filtered.map(item => `
+                    <tr>
+                        <td>${escapeHtml(item.subject_code || '-')}</td>
+                        <td>${escapeHtml(item.course_name)}</td>
+                        <td>${escapeHtml(item.offer_code)}</td>
+                        <td>${escapeHtml(item.instructor || '-')}</td>
+                        <td>${escapeHtml(item.room || '-')}</td>
+                        <td>
+                            <button class="btn btn-accent" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;" onclick="editOffering(${item.id})">Edit</button>
+                            <button class="btn btn-danger" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;" onclick="deleteOffering(${item.id})">Delete</button>
+                        </td>
+                    </tr>
+                `).join('');
+        }
+
+        function clearOfferingFilter() {
+            document.getElementById('offering-filter').value = '';
+            renderOfferings();
+        }
+
+        function resetOfferingForm() {
+            document.getElementById('offering-record-id').value = '';
+            document.getElementById('subject-code').value = '';
+            document.getElementById('offering-code').value = '';
+            document.getElementById('offering-name').value = '';
+            document.getElementById('offering-instructor').value = '';
+            document.getElementById('offering-room').value = '';
+        }
+
+        function editOffering(id) {
+            const item = courseOfferings.find(row => row.id === id);
+            if (!item) return;
+            document.getElementById('offering-record-id').value = item.id;
+            document.getElementById('subject-code').value = item.subject_code || '';
+            document.getElementById('offering-code').value = item.offer_code || '';
+            document.getElementById('offering-name').value = item.course_name || '';
+            document.getElementById('offering-instructor').value = item.instructor || '';
+            document.getElementById('offering-room').value = item.room || '';
+            document.getElementById('subject-code').focus();
+        }
+
+        async function saveOffering() {
+            const id = document.getElementById('offering-record-id').value;
+            const payload = {
+                subject_code: document.getElementById('subject-code').value.trim(),
+                offer_code: document.getElementById('offering-code').value.trim(),
+                course_name: document.getElementById('offering-name').value.trim(),
+                instructor: document.getElementById('offering-instructor').value.trim(),
+                room: document.getElementById('offering-room').value.trim(),
+                is_active: true
+            };
+            try {
+                await sendJson(id ? `/api/admin/course-offerings/${id}` : '/api/admin/course-offerings', id ? 'PUT' : 'POST', payload);
+                resetOfferingForm();
+                showToast('Course offering saved.', 'success');
+                await loadOfferings();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function deleteOffering(id) {
+            const confirmed = await showConfirm({
+                title: 'Delete Course Offering',
+                message: 'Delete this course offering? Existing attendance history will stay intact.',
+                confirmText: 'Delete'
+            });
+            if (!confirmed) return;
+            try {
+                await sendJson(`/api/admin/course-offerings/${id}`, 'DELETE');
+                showToast('Course offering deleted.', 'success');
+                await loadOfferings();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function loadRosterEntries() {
+            const tbody = document.querySelector('#rosters-table tbody');
+            if (!tbody) return;
+            tbody.innerHTML = '<tr><td colspan="6">Loading...</td></tr>';
+            try {
+                const res = await fetch('/api/admin/course-rosters');
+                const data = await res.json();
+                courseRosters = data.rosters || [];
+                renderRosterEntries();
+            } catch (e) {
+                tbody.innerHTML = `<tr><td colspan="6" style="color: var(--usjr-red);">Failed to load roster entries: ${escapeHtml(e.message)}</td></tr>`;
+            }
+        }
+
+        function renderRosterEntries() {
+            const tbody = document.querySelector('#rosters-table tbody');
+            if (!tbody) return;
+            const query = (document.getElementById('roster-filter')?.value || '').toLowerCase().trim();
+            const filtered = courseRosters.filter(item => {
+                const haystack = `${item.first_name} ${item.last_name} ${item.student_id_number} ${item.course_code} ${item.course_name || ''} ${item.section || ''}`.toLowerCase();
+                return !query || haystack.includes(query);
+            });
+            if (!courseRosters.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 1rem;">No roster entries yet.</td></tr>';
+                return;
+            }
+            if (!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 1rem;">No roster entries match the current filter.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = filtered.map(item => `
+                    <tr>
+                        <td>${escapeHtml(item.first_name)} ${escapeHtml(item.last_name)}</td>
+                        <td>${escapeHtml(item.student_id_number)}</td>
+                        <td>${escapeHtml(item.course_code)}</td>
+                        <td>${escapeHtml(item.course_name || '-')}</td>
+                        <td>${escapeHtml(item.section || '-')}</td>
+                        <td>
+                            <button class="btn btn-accent" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;" onclick="editRosterEntry(${item.id})">Edit</button>
+                            <button class="btn btn-danger" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;" onclick="deleteRosterEntry(${item.id})">Delete</button>
+                        </td>
+                    </tr>
+                `).join('');
+        }
+
+        function clearRosterFilter() {
+            document.getElementById('roster-filter').value = '';
+            renderRosterEntries();
+        }
+
+        function resetRosterForm() {
+            document.getElementById('roster-record-id').value = '';
+            document.getElementById('roster-student-id').value = '';
+            document.getElementById('roster-first-name').value = '';
+            document.getElementById('roster-last-name').value = '';
+            document.getElementById('roster-course-code').value = '';
+            document.getElementById('roster-course-name').value = '';
+            document.getElementById('roster-section').value = '';
+        }
+
+        function editRosterEntry(id) {
+            const item = courseRosters.find(row => row.id === id);
+            if (!item) return;
+            document.getElementById('roster-record-id').value = item.id;
+            document.getElementById('roster-student-id').value = item.student_id_number || '';
+            document.getElementById('roster-first-name').value = item.first_name || '';
+            document.getElementById('roster-last-name').value = item.last_name || '';
+            document.getElementById('roster-course-code').value = item.course_code || '';
+            document.getElementById('roster-course-name').value = item.course_name || '';
+            document.getElementById('roster-section').value = item.section || '';
+            document.getElementById('roster-student-id').focus();
+        }
+
+        async function saveRosterEntry() {
+            const id = document.getElementById('roster-record-id').value;
+            const payload = {
+                student_id_number: document.getElementById('roster-student-id').value.trim(),
+                first_name: document.getElementById('roster-first-name').value.trim(),
+                last_name: document.getElementById('roster-last-name').value.trim(),
+                course_code: document.getElementById('roster-course-code').value.trim(),
+                course_name: document.getElementById('roster-course-name').value.trim(),
+                section: document.getElementById('roster-section').value.trim()
+            };
+            try {
+                await sendJson(id ? `/api/admin/course-rosters/${id}` : '/api/admin/course-rosters', id ? 'PUT' : 'POST', payload);
+                resetRosterForm();
+                showToast('Roster entry saved.', 'success');
+                await Promise.all([loadRosterEntries(), loadUsers()]);
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function deleteRosterEntry(id) {
+            const confirmed = await showConfirm({
+                title: 'Delete Roster Entry',
+                message: 'Remove this student from the selected course roster?',
+                confirmText: 'Delete'
+            });
+            if (!confirmed) return;
+            try {
+                await sendJson(`/api/admin/course-rosters/${id}`, 'DELETE');
+                showToast('Roster entry deleted.', 'success');
+                await loadRosterEntries();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function loadScheduleEntries() {
+            const tbody = document.querySelector('#schedules-table tbody');
+            if (!tbody) return;
+            tbody.innerHTML = '<tr><td colspan="7">Loading...</td></tr>';
+            try {
+                const res = await fetch('/api/admin/class-schedules');
+                const data = await res.json();
+                classSchedules = data.schedules || [];
+                renderScheduleEntries();
+            } catch (e) {
+                tbody.innerHTML = `<tr><td colspan="7" style="color: var(--usjr-red);">Failed to load schedules: ${escapeHtml(e.message)}</td></tr>`;
+            }
+        }
+
+        function renderScheduleEntries() {
+            const tbody = document.querySelector('#schedules-table tbody');
+            if (!tbody) return;
+            const query = (document.getElementById('schedule-filter')?.value || '').toLowerCase().trim();
+            const day = document.getElementById('schedule-day-filter')?.value || '';
+            const filtered = classSchedules.filter(item => {
+                const haystack = `${item.term_label || ''} ${formatLaboratory(item.laboratory)} ${item.laboratory} ${item.course_code} ${item.course_name || ''} ${item.section || ''}`.toLowerCase();
+                const matchesSearch = !query || haystack.includes(query);
+                const matchesDay = day === '' || String(item.weekday) === day;
+                return matchesSearch && matchesDay;
+            });
+            if (!classSchedules.length) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 1rem;">No class schedules yet.</td></tr>';
+                return;
+            }
+            if (!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 1rem;">No schedules match the current filter.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = filtered.map(item => `
+                    <tr>
+                        <td>
+                            <strong>${escapeHtml(item.term_label || 'No Term')}</strong>
+                            ${item.is_current_term ? '<div style="color: var(--usjr-green); font-size: 0.78rem;">Current</div>' : ''}
+                        </td>
+                        <td>
+                            <strong style="color: var(--usjr-green);">${escapeHtml(formatLaboratory(item.laboratory))}</strong>
+                            <div style="color: var(--text-muted); font-size: 0.78rem;">Room / building</div>
+                        </td>
+                        <td>
+                            <strong>${escapeHtml(WEEKDAYS[item.weekday] || item.weekday)}</strong>
+                            <div style="color: var(--text-muted); font-size: 0.82rem;">${escapeHtml(formatTimeRange(item.start_time, item.end_time))}</div>
+                        </td>
+                        <td>${escapeHtml(item.course_code)}</td>
+                        <td>${escapeHtml(item.course_name || '-')}</td>
+                        <td>${escapeHtml(item.section || '-')}</td>
+                        <td>
+                            <button class="btn btn-accent" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;" onclick="editScheduleEntry(${item.id})">Edit</button>
+                            <button class="btn btn-danger" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;" onclick="deleteScheduleEntry(${item.id})">Delete</button>
+                        </td>
+                    </tr>
+                `).join('');
+        }
+
+        function clearScheduleFilter() {
+            document.getElementById('schedule-filter').value = '';
+            document.getElementById('schedule-day-filter').value = '';
+            renderScheduleEntries();
+        }
+
+        function resetScheduleForm() {
+            document.getElementById('schedule-record-id').value = '';
+            document.getElementById('schedule-term-id').value = document.getElementById('schedule-term-select')?.value || '';
+            document.getElementById('schedule-course-code').value = '';
+            document.getElementById('schedule-course-name').value = '';
+            document.getElementById('schedule-section').value = '';
+            document.getElementById('schedule-laboratory').value = '';
+            document.getElementById('schedule-weekday').value = '0';
+            document.getElementById('schedule-start').value = '';
+            document.getElementById('schedule-end').value = '';
+        }
+
+        function editScheduleEntry(id) {
+            const item = classSchedules.find(row => row.id === id);
+            if (!item) return;
+            document.getElementById('schedule-record-id').value = item.id;
+            document.getElementById('schedule-term-id').value = item.term_id || '';
+            document.getElementById('schedule-course-code').value = item.course_code || '';
+            document.getElementById('schedule-course-name').value = item.course_name || '';
+            document.getElementById('schedule-section').value = item.section || '';
+            document.getElementById('schedule-laboratory').value = item.laboratory || '';
+            document.getElementById('schedule-weekday').value = String(item.weekday);
+            document.getElementById('schedule-start').value = item.start_time || '';
+            document.getElementById('schedule-end').value = item.end_time || '';
+            document.getElementById('schedule-course-code').focus();
+        }
+
+        async function saveScheduleEntry() {
+            const id = document.getElementById('schedule-record-id').value;
+            const termId = document.getElementById('schedule-term-id').value;
+            if (!termId) {
+                showToast('Create or select a semester and school year before saving a schedule.', 'warning');
+                return;
+            }
+            const payload = {
+                term_id: Number(termId),
+                course_code: document.getElementById('schedule-course-code').value.trim(),
+                course_name: document.getElementById('schedule-course-name').value.trim(),
+                section: document.getElementById('schedule-section').value.trim(),
+                laboratory: document.getElementById('schedule-laboratory').value.trim(),
+                weekday: Number(document.getElementById('schedule-weekday').value),
+                start_time: document.getElementById('schedule-start').value,
+                end_time: document.getElementById('schedule-end').value
+            };
+            try {
+                await sendJson(id ? `/api/admin/class-schedules/${id}` : '/api/admin/class-schedules', id ? 'PUT' : 'POST', payload);
+                resetScheduleForm();
+                showToast('Class schedule saved.', 'success');
+                await loadScheduleEntries();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function deleteScheduleEntry(id) {
+            const confirmed = await showConfirm({
+                title: 'Delete Class Schedule',
+                message: 'Delete this class schedule from the kiosk schedule list?',
+                confirmText: 'Delete'
+            });
+            if (!confirmed) return;
+            try {
+                await sendJson(`/api/admin/class-schedules/${id}`, 'DELETE');
+                showToast('Class schedule deleted.', 'success');
+                await loadScheduleEntries();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        async function deleteSession(sessionName) {
+            const confirmed = await showConfirm({
+                title: 'Delete Attendance Session',
+                message: `Soft delete "${sessionName}" and all attendance records in this session? This can be undone in the database.`,
+                confirmText: 'Delete Session'
+            });
+            if (!confirmed) return;
+            try {
+                const res = await fetch(`/api/sessions?session_name=${encodeURIComponent(sessionName)}`, { method: 'DELETE' });
+                if (res.ok) {
+                    showToast('Session deleted.', 'success');
+                    applyFilters(false);
+                } else {
+                    const data = await res.json();
+                    showToast(data.detail || "Failed to delete session.", 'error');
+                }
+            } catch (e) {
+                console.error(e);
+                showToast("An error occurred while deleting the session.", 'error');
+            }
+        }
+
+        async function loadLogs(date = '', search = '') {
+            try {
+                const url = `/api/sessions?page=${currentSessionPage}&limit=10&date=${date}&search=${encodeURIComponent(search)}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                
+                const container = document.getElementById('sessions-container');
+                const pagination = document.getElementById('sessions-pagination');
+                
+                container.innerHTML = '';
+                pagination.innerHTML = '';
+                
+                if (!data.sessions || data.sessions.length === 0) {
+                    container.innerHTML = '<div style="text-align: center; padding: 3rem; color: var(--text-muted);">No sessions found matching your filters.</div>';
+                    return;
+                }
+                
+                data.sessions.forEach(session => {
+                    const sessionName = session.session_name;
+                    
+                    const card = document.createElement('div');
+                    card.className = 'session-card';
+                    card.dataset.loaded = "false";
+                    
+                    // Session Header
+                    const header = document.createElement('div');
+                    header.className = 'session-header';
+                    header.innerHTML = `
+                        <div class="session-title-group">
+                            <span class="session-title-icon">📅</span>
+                            <span class="session-title-text">${sessionName}</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 1rem;">
+                            <span class="session-badge">
+                                ${session.student_count} ${session.student_count === 1 ? 'Student' : 'Students'}
+                            </span>
+                            <button class="btn btn-accent btn-export-session" style="padding: 0.3rem 0.7rem; font-size: 0.75rem; border-radius: 6px; background-color: var(--usjr-green); color: white;" 
+                                onclick="event.stopPropagation(); exportSessionToCSV('${sessionName.replace(/'/g, "\\'")}')">
+                                📥 Export CSV
+                            </button>
+                            <button class="btn btn-danger btn-delete-session" style="padding: 0.3rem 0.7rem; font-size: 0.75rem; border-radius: 6px;" 
+                                onclick="event.stopPropagation(); deleteSession('${sessionName.replace(/'/g, "\\'")}')">
+                                Delete Session
+                            </button>
+                            <span class="collapse-icon" style="color: var(--usjr-green); font-size: 1.1rem; transition: transform 0.3s; display: inline-block;">▼</span>
+                        </div>
+                    `;
+                    
+                    // Table Container (Collapsed by default)
+                    const tableContainer = document.createElement('div');
+                    tableContainer.className = 'session-table-container';
+                    tableContainer.style.display = 'none';
+                    
+                    // Loading placeholder
+                    const loadingPlaceholder = document.createElement('div');
+                    loadingPlaceholder.className = 'session-loading-placeholder';
+                    loadingPlaceholder.style.padding = '2rem';
+                    loadingPlaceholder.style.textAlign = 'center';
+                    loadingPlaceholder.style.color = 'var(--text-muted)';
+                    loadingPlaceholder.innerText = 'Loading student logs...';
+                    tableContainer.appendChild(loadingPlaceholder);
+                    
+                    card.appendChild(header);
+                    card.appendChild(tableContainer);
+                    
+                    // Header Click Action (Lazy load + Expand)
+                    header.onclick = async () => {
+                        const isHidden = tableContainer.style.display === 'none';
+                        const icon = header.querySelector('.collapse-icon');
+                        
+                        if (isHidden) {
+                            tableContainer.style.display = 'block';
+                            icon.style.transform = 'rotate(180deg)';
+                            header.style.borderBottom = '1px solid var(--border-color)';
+                            
+                            // Lazy-load if not already loaded
+                            if (card.dataset.loaded === "false") {
+                                card.dataset.loaded = "loading";
+                                try {
+                                    const logsUrl = `/api/session/logs?session_name=${encodeURIComponent(sessionName)}&search=${encodeURIComponent(search)}`;
+                                    const logsRes = await fetch(logsUrl);
+                                    const logsData = await logsRes.json();
+                                    
+                                    tableContainer.innerHTML = '';
+                                    
+                                    if (!logsData.logs || logsData.logs.length === 0) {
+                                        tableContainer.innerHTML = '<div style="padding: 2rem; text-align: center; color: var(--text-muted);">No student logs recorded for this session.</div>';
+                                        card.dataset.loaded = "true";
+                                        return;
+                                    }
+                                    
+                                    const table = document.createElement('table');
+                                    table.style.width = '100%';
+                                    table.style.borderCollapse = 'collapse';
+                                    table.innerHTML = `
+                                        <thead>
+                                            <tr>
+                                                <th>Student Name</th>
+                                                <th>ID Number</th>
+                                                <th>Time In</th>
+                                                <th>Time Out</th>
+                                                <th>Rendered Time</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    `;
+                                    
+                                    const tbody = table.querySelector('tbody');
+                                    logsData.logs.forEach(log => {
+                                        const tr = document.createElement('tr');
+                                        tr.dataset.photoIn = log.photo_in || '';
+                                        tr.dataset.photoOut = log.photo_out || '';
+                                        tr.dataset.userName = `${log.first_name} ${log.last_name}`;
+                                        tr.dataset.idNumber = log.id_number;
+                                        
+                                        tr.onclick = (e) => {
+                                            if (e.target.tagName === 'BUTTON') return;
+                                            showEvidence(tr.dataset);
+                                        };
+
+                                        const timeInStr = log.time_in ? new Date(log.time_in).toLocaleTimeString() : '<span style="color: var(--usjr-red)">Missing</span>';
+                                        const timeOutStr = log.time_out ? new Date(log.time_out).toLocaleTimeString() : '<span style="color: var(--usjr-red)">Missing</span>';
+                                        
+                                        tr.innerHTML = `
+                                            <td>${log.first_name} ${log.last_name}</td>
+                                            <td>${log.id_number}</td>
+                                            <td style="color: var(--usjr-green); font-weight: 500;">${timeInStr}</td>
+                                            <td style="color: var(--usjr-gold); font-weight: 500;">${timeOutStr}</td>
+                                            <td style="font-weight: 600;">${log.rendered_time || '-'}</td>
+                                            <td>
+                                                <button class="btn btn-danger" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;" 
+                                                    onclick="deleteLog('${log.id_number}', '${log.date}', '${sessionName.replace(/'/g, "\\'")}')">Delete</button>
+                                            </td>
+                                        `;
+                                        tbody.appendChild(tr);
+                                    });
+                                    
+                                    tableContainer.appendChild(table);
+                                    card.dataset.loaded = "true";
+                                } catch (e) {
+                                    console.error(e);
+                                    tableContainer.innerHTML = '<div style="padding: 2rem; text-align: center; color: var(--usjr-red);">Failed to load student logs.</div>';
+                                    card.dataset.loaded = "false";
+                                }
+                            }
+                        } else {
+                            tableContainer.style.display = 'none';
+                            icon.style.transform = 'rotate(0deg)';
+                            header.style.borderBottom = 'none';
+                        }
+                    };
+                    
+                    container.appendChild(card);
+                });
+                
+                // Pagination controls
+                if (data.pages > 1) {
+                    const prevBtn = document.createElement('button');
+                    prevBtn.className = 'btn';
+                    prevBtn.style.padding = '0.5rem 1rem';
+                    prevBtn.innerText = '← Previous';
+                    prevBtn.disabled = data.page === 1;
+                    prevBtn.onclick = () => {
+                        currentSessionPage--;
+                        applyFilters(false);
+                    };
+                    
+                    const info = document.createElement('span');
+                    info.style.color = 'var(--text-main)';
+                    info.style.fontWeight = '600';
+                    info.innerText = `Page ${data.page} of ${data.pages}`;
+                    
+                    const nextBtn = document.createElement('button');
+                    nextBtn.className = 'btn';
+                    nextBtn.style.padding = '0.5rem 1rem';
+                    nextBtn.innerText = 'Next →';
+                    nextBtn.disabled = data.page === data.pages;
+                    nextBtn.onclick = () => {
+                        currentSessionPage++;
+                        applyFilters(false);
+                    };
+                    
+                    pagination.appendChild(prevBtn);
+                    pagination.appendChild(info);
+                    pagination.appendChild(nextBtn);
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadGallery(date = '', search = '') {
+            try {
+                const url = `/api/gallery?date=${date}&search=${encodeURIComponent(search)}&offset=${galleryOffset}`;
+                const res = await fetch(url);
+                const data = await res.json();
+                const grid = document.getElementById('gallery-grid');
+                const empty = document.getElementById('gallery-empty');
+                const loadMoreBtn = document.getElementById('gallery-load-more');
+                
+                if (data.photos.length === 0 && galleryOffset === 0) {
+                    empty.style.display = 'block';
+                    loadMoreBtn.style.display = 'none';
+                    return;
+                }
+                empty.style.display = 'none';
+                
+                data.photos.forEach(p => {
+                    const item = document.createElement('div');
+                    item.className = 'gallery-item';
+                    item.onclick = () => {
+                        const fakeData = {
+                            photoIn: p.type === 'TIME IN' ? p.photo : '',
+                            photoOut: p.type === 'TIME OUT' ? p.photo : '',
+                            userName: p.name,
+                            idNumber: p.id_number
+                        };
+                        showEvidence(fakeData);
+                    };
+                    
+                    const timeStr = new Date(p.timestamp).toLocaleTimeString();
+                    const dateStr = new Date(p.timestamp).toLocaleDateString();
+                    const tagClass = p.type === 'TIME IN' ? 'tag-in' : 'tag-out';
+                    
+                    item.innerHTML = `
+                        <img src="${p.photo}" class="gallery-img">
+                        <div class="gallery-info">
+                            <div class="gallery-name">${p.name}</div>
+                            <div class="gallery-time">${dateStr} ${timeStr}</div>
+                            <span class="gallery-tag ${tagClass}">${p.type}</span>
+                        </div>
+                    `;
+                    grid.appendChild(item);
+                });
+
+                // Show button only if we got a full page of results
+                loadMoreBtn.style.display = data.photos.length === 20 ? 'block' : 'none';
+            } catch (e) { console.error(e); }
+        }
+
+        function loadMoreGallery() {
+            galleryOffset += 20;
+            const date = document.getElementById('date-filter').value;
+            const search = document.getElementById('search-input').value;
+            loadGallery(date, search);
+        }
+
+        function showEvidence(data) {
+            const container = document.getElementById('evidence-container');
+            const userId = document.getElementById('evidence-user-id');
+            container.innerHTML = '';
+            userId.innerText = `Record for ${data.userName} (${data.idNumber})`;
+            
+            if (!data.photoIn && !data.photoOut) {
+                container.innerHTML = '<p style="padding: 2rem;">No photo evidence available.</p>';
+            } else {
+                if (data.photoIn) {
+                    container.innerHTML += `<div class="evidence-img-box"><img src="${data.photoIn}"><label>TIME IN</label></div>`;
+                }
+                if (data.photoOut) {
+                    container.innerHTML += `<div class="evidence-img-box"><img src="${data.photoOut}"><label>TIME OUT</label></div>`;
+                }
+            }
+            document.getElementById('evidence-modal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('evidence-modal').style.display = 'none';
+        }
+
+        let allUsers = [];
+        let filteredUsers = [];
+        let usersDisplayLimit = 10;
+
+        async function loadUsers() {
+            try {
+                const res = await fetch('/api/students');
+                const data = await res.json();
+                allUsers = data.students || [];
+                usersDisplayLimit = 10;
+                filterRoster(); // Initializes filteredUsers and renders
+            } catch (e) { console.error(e); }
+        }
+
+        function filterRoster() {
+            const searchQuery = document.getElementById('user-search-input').value.toLowerCase().trim();
+            const statusFilter = document.getElementById('user-status-filter').value;
+            
+            filteredUsers = allUsers.filter(student => {
+                // 1. Search Query (Name or ID)
+                const fullName = `${student.first_name} ${student.last_name}`.toLowerCase();
+                const idNum = student.id_number.toLowerCase();
+                const matchesSearch = !searchQuery || fullName.includes(searchQuery) || idNum.includes(searchQuery);
+                
+                // 2. Status (has_face)
+                let matchesStatus = true;
+                if (statusFilter === 'registered') {
+                    matchesStatus = student.has_face === true;
+                } else if (statusFilter === 'pending') {
+                    matchesStatus = student.has_face === false;
+                }
+                
+                return matchesSearch && matchesStatus;
+            });
+            
+            usersDisplayLimit = 10; // Reset list pagination limit on filter change
+            renderUsers();
+        }
+
+        function clearUserFilters() {
+            document.getElementById('user-search-input').value = '';
+            document.getElementById('user-status-filter').value = 'all';
+            filterRoster();
+        }
+
+        function renderUsers() {
+            const tbody = document.querySelector('#users-table tbody');
+            tbody.innerHTML = '';
+            
+            if (filteredUsers.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 2rem; color: var(--text-muted);">No matching students found.</td></tr>';
+                document.getElementById('users-load-more').style.display = 'none';
+                return;
+            }
+            
+            const displayedUsers = filteredUsers.slice(0, usersDisplayLimit);
+            
+            displayedUsers.forEach(student => {
+                const tr = document.createElement('tr');
+                const timeStr = new Date(student.registered_at).toLocaleString();
+                const statusBadge = student.has_face ? '<span class="gallery-tag tag-in">REGISTERED</span>' : '<span class="gallery-tag tag-out">PENDING</span>';
+                const safeStudent = encodeURIComponent(JSON.stringify(student));
+                const actionButtons = IS_ADMIN
+                    ? `<button class="btn btn-accent" style="padding: 0.4rem 0.8rem; font-size: 0.8rem; margin-right: 0.4rem;" onclick="editStudentFromData('${safeStudent}')">Edit</button><button class="btn btn-danger" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;" onclick="deleteUser('${student.id_number}')">Delete</button>`
+                    : `<button class="btn btn-accent" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;" onclick="editStudentFromData('${safeStudent}')">Edit</button>`;
+                tr.innerHTML = `
+                    <td>${student.first_name}</td>
+                    <td>${student.last_name}</td>
+                    <td>${student.id_number}</td>
+                    <td>${escapeHtml(student.course_program || '-')}</td>
+                    <td>${escapeHtml(student.year_level || '-')}</td>
+                    <td>${timeStr}</td>
+                    <td>${statusBadge}</td>
+                    <td>${actionButtons}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+            
+            const loadMoreEl = document.getElementById('users-load-more');
+            if (loadMoreEl) {
+                loadMoreEl.style.display = filteredUsers.length > usersDisplayLimit ? 'block' : 'none';
+            }
+        }
+
+        function showMoreUsers() {
+            usersDisplayLimit += 10;
+            renderUsers();
+        }
+
+        function editStudentFromData(encoded) {
+            const student = JSON.parse(decodeURIComponent(encoded));
+            document.getElementById('manual-id').value = student.id_number || '';
+            document.getElementById('manual-first').value = student.first_name || '';
+            document.getElementById('manual-last').value = student.last_name || '';
+            document.getElementById('manual-program').value = student.course_program || '';
+            document.getElementById('manual-year').value = student.year_level || '';
+            document.getElementById('manual-photo').value = student.student_photo || '';
+            document.getElementById('manual-id').focus();
+        }
+
+        async function deleteLog(idNumber, date, sessionName = '') {
+            const confirmed = await showConfirm({
+                title: 'Delete Attendance Log',
+                message: 'Delete this attendance log from the dashboard?',
+                confirmText: 'Delete'
+            });
+            if (!confirmed) return;
+            let url = `/api/logs/${idNumber}/${date}`;
+            if (sessionName) {
+                url += `?session_name=${encodeURIComponent(sessionName)}`;
+            }
+            const res = await fetch(url, { method: 'DELETE' });
+            if (res.ok) {
+                showToast('Attendance log deleted.', 'success');
+                applyFilters();
+            } else {
+                showToast('Failed to delete attendance log.', 'error');
+            }
+        }
+
+        async function exportSessionToCSV(sessionName) {
+            try {
+                const logsUrl = `/api/session/logs?session_name=${encodeURIComponent(sessionName)}`;
+                const res = await fetch(logsUrl);
+                const data = await res.json();
+                const logs = data.logs || [];
+                
+                if (logs.length === 0) {
+                    showToast("No attendance logs found in this event session to export.", 'warning');
+                    return;
+                }
+                
+                // Determine the session date
+                let sessionDateStr = "";
+                if (logs[0] && logs[0].date) {
+                    const d = new Date(logs[0].date);
+                    sessionDateStr = d.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                } else {
+                    sessionDateStr = sessionName.replace(/^(Class:|Session:)\s*/i, '');
+                }
+                
+                // 1. Build CSV content rows
+                const csvRows = [];
+                
+                // Row 1: Session Date
+                csvRows.push(`Date, "${sessionDateStr}"`);
+                
+                // Row 2: Headers
+                csvRows.push(`Name,Time In,Time Out`);
+                
+                // Row 3 and onwards: Student logs
+                logs.forEach(log => {
+                    const studentName = `${log.first_name} ${log.last_name}`;
+                    
+                    const timeInVal = log.time_in ? new Date(log.time_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }) : "--:--:--";
+                    const timeOutVal = log.time_out ? new Date(log.time_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }) : "--:--:--";
+                    
+                    // Escape name if it contains commas
+                    const escapedName = studentName.includes(',') ? `"${studentName}"` : studentName;
+                    
+                    csvRows.push(`${escapedName},${timeInVal},${timeOutVal}`);
+                });
+                
+                // 2. Generate and trigger download
+                const csvContent = csvRows.join("\n");
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                
+                const link = document.createElement("a");
+                link.setAttribute("href", url);
+                
+                // Create a clean filename
+                const safeSessionName = sessionName.replace(/[^a-zA-Z0-9]/g, "_");
+                link.setAttribute("download", `Attendance_${safeSessionName}.csv`);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
+            } catch (e) {
+                console.error("Error exporting CSV:", e);
+                showToast("Failed to export session logs to CSV.", 'error');
+            }
+        }
+
+        async function deleteUser(idNumber) {
+            const confirmed = await showConfirm({
+                title: 'Delete User',
+                message: 'Delete this user from active recognition and student lists?',
+                confirmText: 'Delete'
+            });
+            if (!confirmed) return;
+            const res = await fetch(`/api/users/${idNumber}`, { method: 'DELETE' });
+            if (res.ok) {
+                showToast('User deleted.', 'success');
+                loadUsers();
+            } else {
+                showToast('Failed to delete user.', 'error');
+            }
+        }
+
+        async function uploadRoster() {
+            const fileInput = document.getElementById('csv-file');
+            if (!fileInput.files.length) {
+                showToast("Please select a CSV file first.", 'warning');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+            
+            try {
+                const res = await fetch('/api/admin/import', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showToast(data.message, 'success');
+                    loadUsers();
+                    fileInput.value = '';
+                } else {
+                    showToast("Error: " + data.detail, 'error');
+                }
+            } catch (e) {
+                showToast("Upload failed.", 'error');
+                console.error(e);
+            }
+        }
+
+        async function uploadCourseOfferings() {
+            const fileInput = document.getElementById('course-offerings-file');
+            if (!fileInput.files.length) {
+                showToast("Please select a course offerings CSV file first.", 'warning');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+
+            try {
+                const res = await fetch('/api/admin/import-offerings', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showToast(data.message, 'success');
+                    fileInput.value = '';
+                    loadOfferings();
+                } else {
+                    showToast("Error: " + data.detail, 'error');
+                }
+            } catch (e) {
+                console.error(e);
+                showToast("Course offerings upload failed.", 'error');
+            }
+        }
+
+        async function uploadCourseRoster() {
+            const fileInput = document.getElementById('course-roster-file');
+            if (!fileInput.files.length) {
+                showToast("Please select a course roster CSV file first.", 'warning');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+
+            try {
+                const res = await fetch('/api/admin/import-roster', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showToast(data.message, 'success');
+                    fileInput.value = '';
+                    loadUsers();
+                    loadRosterEntries();
+                } else {
+                    showToast("Error: " + data.detail, 'error');
+                }
+            } catch (e) {
+                console.error(e);
+                showToast("Course roster upload failed.", 'error');
+            }
+        }
+
+        async function uploadSchedule() {
+            const fileInput = document.getElementById('schedule-file');
+            const termId = document.getElementById('schedule-term-select').value;
+            if (!termId) {
+                showToast("Create or select a semester and school year before uploading schedules.", 'warning');
+                return;
+            }
+            if (!fileInput.files.length) {
+                showToast("Please select a schedule CSV file first.", 'warning');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+            formData.append("term_id", termId);
+
+            try {
+                const res = await fetch('/api/admin/import-schedule', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showToast(data.message, 'success');
+                    fileInput.value = '';
+                    loadScheduleEntries();
+                } else {
+                    showToast("Error: " + data.detail, 'error');
+                }
+            } catch (e) {
+                console.error(e);
+                showToast("Schedule upload failed.", 'error');
+            }
+        }
+
+        async function addSingleStudent() {
+            const idNumber = document.getElementById('manual-id').value.trim();
+            const firstName = document.getElementById('manual-first').value.trim();
+            const lastName = document.getElementById('manual-last').value.trim();
+            const courseProgram = document.getElementById('manual-program').value.trim();
+            const yearLevel = document.getElementById('manual-year').value.trim();
+            const studentPhoto = document.getElementById('manual-photo').value.trim();
+            
+            if(!idNumber || !firstName || !lastName) {
+                showToast("Please fill in all fields.", 'warning');
+                return;
+            }
+            
+            try {
+                const res = await fetch('/api/admin/student', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({id_number: idNumber, first_name: firstName, last_name: lastName, course_program: courseProgram, year_level: yearLevel, student_photo: studentPhoto})
+                });
+                const data = await res.json();
+                if(res.ok) {
+                    showToast(data.message, 'success');
+                    document.getElementById('manual-id').value = '';
+                    document.getElementById('manual-first').value = '';
+                    document.getElementById('manual-last').value = '';
+                    document.getElementById('manual-program').value = '';
+                    document.getElementById('manual-year').value = '';
+                    document.getElementById('manual-photo').value = '';
+                    loadUsers();
+                } else {
+                    showToast("Error: " + data.detail, 'error');
+                }
+            } catch(e) {
+                console.error(e);
+                showToast("Failed to add student.", 'error');
+            }
+        }
+
+        // Initial load
+        switchTab(currentActiveTab);
+    </script>
+
+</body>
+</html>

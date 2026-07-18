@@ -1,0 +1,7 @@
+schedule_id,offering_id,laboratory_id,day_of_week,start_time,end_time,effective_from,effective_until
+sch-001,off-001,lab-001,Monday,8:00 AM,10:00 AM,2026-07-01,2026-12-31
+sch-002,off-001,lab-001,Wednesday,8:00 AM,10:00 AM,2026-07-01,2026-12-31
+sch-003,off-002,lab-002,Tuesday,10:00 AM,12:00 PM,2026-07-01,2026-12-31
+sch-004,off-002,lab-002,Thursday,10:00 AM,12:00 PM,2026-07-01,2026-12-31
+sch-005,off-003,lab-001,Friday,1:00 PM,3:00 PM,2026-07-01,2026-12-31
+sch-006,off-004,lab-003,Friday,9:00 AM,11:00 AM,2026-07-01,2026-12-31

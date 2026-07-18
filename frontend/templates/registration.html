@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Registration - Face Recognition</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Playfair+Display:wght@600;700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar">
+        <h1>LIVE RECOGNITION SYSTEM</h1>
+        <div class="nav-links">
+            <a href="/admin/dashboard">Back to Dashboard</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="glass-panel">
+            <h2 style="color: var(--usjr-gold); margin-bottom: 1.5rem; text-align: center;">New Face Registration</h2>
+
+            <div id="form-section">
+                <div class="input-group" style="display: flex; gap: 1rem; align-items: flex-end;">
+                    <div style="flex: 1;">
+                        <label for="idnum">ID Number</label>
+                        <input type="text" id="idnum" placeholder="2023-12345" required>
+                    </div>
+                    <button class="btn btn-accent" onclick="lookupStudent()" id="btn-lookup">Lookup ID</button>
+                </div>
+            </div>
+
+            <div id="greeting-section" style="display: none; text-align: center; margin: 1.5rem 0;">
+                <h3 style="color: var(--usjr-gold); font-size: 1.8rem;" id="student-greeting">Hello!</h3>
+            </div>
+
+            <div class="camera-container" id="camera-section" style="display: none;">
+                <video id="video" autoplay playsinline></video>
+                <div id="overlay-status" class="overlay-status" style="display: none;">CAPTURING (0/15)</div>
+                <canvas id="canvas" style="display: none;"></canvas>
+            </div>
+
+            <div class="progress-bar-container" style="display: none;" id="progress-container">
+                <div class="progress-bar" id="progress-bar"></div>
+            </div>
+
+            <div style="text-align: center; margin-top: 1.5rem;">
+                <button id="btn-ready" class="btn btn-accent" style="display: none;" onclick="startCapturePhase()">Start
+                    Registration</button>
+                <div id="status-msg" style="margin-top: 1rem; color: var(--usjr-gold); font-weight: bold;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const btnReady = document.getElementById('btn-ready');
+        const btnNext = document.getElementById('btn-next');
+        const overlayStatus = document.getElementById('overlay-status');
+        const progressBar = document.getElementById('progress-bar');
+        const progressContainer = document.getElementById('progress-container');
+        const statusMsg = document.getElementById('status-msg');
+
+        let capturedImages = [];
+        let imagesPerPhase = 15;
+        let captureCount = 0;
+        let captureInterval = null;
+        let studentFirstName = "";
+        let studentLastName = "";
+
+        // Initialize camera
+        async function initCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+                video.srcObject = stream;
+            } catch (err) {
+                console.error("Error accessing camera:", err);
+                statusMsg.innerText = "Error: Cannot access camera.";
+                statusMsg.style.color = "var(--usjr-red)";
+            }
+        }
+        initCamera();
+
+        async function lookupStudent() {
+            const idnum = document.getElementById('idnum').value.trim();
+            if (!idnum) return;
+            statusMsg.innerText = "Looking up...";
+            statusMsg.style.color = "var(--text-muted)";
+
+            try {
+                const res = await fetch(`/api/students/${idnum}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    studentFirstName = data.first_name;
+                    studentLastName = data.last_name;
+
+                    document.getElementById('idnum').disabled = true;
+                    document.getElementById('btn-lookup').style.display = 'none';
+
+                    const greeting = document.getElementById('student-greeting');
+                    greeting.innerText = `Hello, ${studentFirstName} ${studentLastName}!`;
+                    document.getElementById('greeting-section').style.display = 'block';
+
+                    document.getElementById('camera-section').style.display = 'block';
+                    btnReady.style.display = 'inline-block';
+                    statusMsg.innerText = "";
+                } else {
+                    statusMsg.innerText = "Error: ID not found in master roster. Please contact admin.";
+                    statusMsg.style.color = "var(--usjr-red)";
+                }
+            } catch (e) {
+                statusMsg.innerText = "Error connecting to server.";
+                statusMsg.style.color = "var(--usjr-red)";
+            }
+        }
+
+        function startCapturePhase() {
+            btnReady.style.display = 'none';
+            progressContainer.style.display = 'block';
+            overlayStatus.style.display = 'block';
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            captureCount = 0;
+            updateUI();
+
+            captureInterval = setInterval(captureFrame, 400);
+        }
+
+        function captureFrame() {
+            if (captureCount >= imagesPerPhase) {
+                clearInterval(captureInterval);
+                finishPhase();
+                return;
+            }
+
+            // Draw current video frame to canvas
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            // Get base64 string
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+            capturedImages.push(dataUrl);
+
+            captureCount++;
+            updateUI();
+
+            // Flash effect
+            video.style.opacity = 0.5;
+            setTimeout(() => video.style.opacity = 1, 100);
+        }
+
+        function updateUI() {
+            overlayStatus.innerText = `CAPTURING (${captureCount}/${imagesPerPhase})`;
+            const percent = (captureCount / imagesPerPhase) * 100;
+            progressBar.style.width = `${percent}%`;
+            progressBar.style.backgroundColor = 'var(--usjr-gold)';
+        }
+
+        function finishPhase() {
+            submitRegistration();
+        }
+
+        async function submitRegistration() {
+            overlayStatus.innerText = "PROCESSING AI VECTORS...";
+            progressBar.style.width = '100%';
+            progressBar.style.backgroundColor = 'var(--usjr-gold)';
+            statusMsg.innerText = "Please wait, saving to Database...";
+
+            const payload = {
+                first_name: studentFirstName,
+                last_name: studentLastName,
+                id_number: document.getElementById('idnum').value.trim(),
+                images: capturedImages
+            };
+
+            try {
+                const response = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (response.ok) {
+                    statusMsg.innerText = "SUCCESS! Student registered.";
+                    statusMsg.style.color = "var(--usjr-green)";
+                    overlayStatus.style.display = 'none';
+                    setTimeout(() => window.location.href = "/admin/dashboard", 2000);
+                } else {
+                    const err = await response.json();
+                    statusMsg.innerText = `Error: ${err.detail}`;
+                    statusMsg.style.color = "var(--usjr-red)";
+                }
+            } catch (e) {
+                statusMsg.innerText = "Server error occurred.";
+                statusMsg.style.color = "var(--usjr-red)";
+            }
+        }
+    </script>
+</body>
+
+</html>

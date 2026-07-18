@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+python-multipart
+jinja2
+websockets
+psycopg2-binary
+pgvector
+numpy
+opencv-python-headless
+insightface
+onnxruntime

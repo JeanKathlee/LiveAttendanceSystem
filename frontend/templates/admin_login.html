@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login - Face Recognition</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar">
+        <h1>LIVE RECOGNITION SYSTEM</h1>
+        <div class="nav-links">
+            <a href="/authenticate">Live Attendance</a>
+            <a href="/admin" style="color: var(--usjr-gold);">Admin</a>
+        </div>
+    </nav>
+
+    <div class="container" style="justify-content: center;">
+        <div class="glass-panel" style="max-width: 400px; text-align: center;">
+            <h2 style="margin-bottom: 2rem; color: var(--usjr-gold);">Account Login</h2>
+            
+            {% if error %}
+            <div style="background-color: rgba(146, 43, 33, 0.2); color: #ff6b6b; padding: 10px; border-radius: 4px; margin-bottom: 1rem; border: 1px solid var(--usjr-red);">
+                {{ error }}
+            </div>
+            {% endif %}
+
+            <form action="/admin/dashboard" method="POST">
+                <div class="input-group" style="text-align: left;">
+                    <label for="username">Account</label>
+                    <select id="username" name="username" required style="width: 100%; padding: 0.8rem; background: white; border: 1px solid #ccc; border-radius: 4px; color: black;">
+                        <option value="admin">Admin</option>
+                        <option value="faculty">Faculty</option>
+                    </select>
+                </div>
+                <div class="input-group" style="text-align: left;">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+                <button type="submit" class="btn btn-accent" style="width: 100%; margin-top: 1rem;">Login</button>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

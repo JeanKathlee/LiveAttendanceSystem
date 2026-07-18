@@ -1,0 +1,9 @@
+roster_id,offering_id,student_id,roster_status
+ros-001,off-001,stu-001,enrolled
+ros-002,off-002,stu-001,enrolled
+ros-003,off-001,stu-002,enrolled
+ros-004,off-004,stu-002,enrolled
+ros-005,off-001,stu-003,enrolled
+ros-006,off-003,stu-003,enrolled
+ros-007,off-002,stu-004,enrolled
+ros-008,off-002,stu-005,enrolled
