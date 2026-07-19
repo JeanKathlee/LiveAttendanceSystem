@@ -3,67 +3,166 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard - Face Recognition</title>
+    <title>Admin Dashboard - Live Attendance System</title>
     <link rel="stylesheet" href="/static/style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            gap: 1rem;
+        }
+
+        .dashboard-title {
+            flex: 1;
+        }
+
+        .dashboard-title h2 {
+            color: var(--primary-blue);
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+
+        .dashboard-title p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .filters-bar {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            background: white;
+            padding: 1rem;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+
+        .filter-group {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .filter-group label {
+            display: block;
+            font-weight: 700;
+            font-size: 0.85rem;
+            color: var(--text-main);
+            margin-bottom: 0.4rem;
+            text-transform: uppercase;
+            letter-spacing: 0.2px;
+        }
+
+        .filter-group input {
+            width: 100%;
+            padding: 0.7rem;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+
+        .filter-button-group {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .section {
+            display: none;
+        }
+
+        .section.active {
+            display: block;
+        }
+    </style>
 </head>
 <body>
     <nav class="navbar">
-        <h1>LIVE RECOGNITION SYSTEM</h1>
+        <h1>Live Attendance System</h1>
         <div class="nav-links">
-            <a href="/authenticate">Live Attendance</a>
-            <a href="/admin/logout" style="color: var(--usjr-gold);">Logout {{ user_role|default("Admin")|title }}</a>
+            <a href="/authenticate">Attendance</a>
+            <a href="/admin/logout">Logout ({{ user_role|default("Admin")|title }})</a>
         </div>
     </nav>
 
     <div class="container">
-        <div class="glass-panel" style="max-width: 1000px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-                <h2 style="color: var(--usjr-gold);">{% if user_role == "faculty" %}Faculty Student Management{% else %}System Administration{% endif %}</h2>
-                {% if user_role == "admin" %}
-                    <a href="/register" class="btn btn-accent" style="text-decoration: none;">Register New Face</a>
-                {% endif %}
+        <div class="glass-panel">
+            <div class="sidebar-nav">
+                <div class="tabs">
+                    {% if user_role == "admin" %}
+                        <div class="tab active" onclick="switchTab('dashboard')" id="tab-dashboard">Dashboard</div>
+                        <div class="tab" onclick="switchTab('logs')" id="tab-logs">Logs</div>
+                        <div class="tab" onclick="switchTab('gallery')" id="tab-gallery">Gallery</div>
+                        <div class="tab" onclick="switchTab('schedules')" id="tab-schedules">Schedules</div>
+                        <div class="tab" onclick="switchTab('users')" id="tab-users">Students</div>
+                        <div class="tab" onclick="switchTab('reports')" id="tab-reports">Reports</div>
+                        <div class="tab" onclick="switchTab('exports')" id="tab-exports">Export</div>
+                        <div class="tab" onclick="switchTab('events')" id="tab-events">Events</div>
+                    {% else %}
+                        <div class="tab active" onclick="switchTab('users')" id="tab-users">Students</div>
+                    {% endif %}
+                </div>
             </div>
 
-            <div class="tabs">
-                {% if user_role == "admin" %}
-                    <div class="tab active" onclick="switchTab('dashboard')" id="tab-dashboard">Dashboard</div>
-                    <div class="tab" onclick="switchTab('logs')" id="tab-logs">Attendance Logs</div>
-                    <div class="tab" onclick="switchTab('gallery')" id="tab-gallery">Photo Gallery</div>
-                    <div class="tab" onclick="switchTab('schedules')" id="tab-schedules">Schedules & Rosters</div>
-                    <div class="tab" onclick="switchTab('users')" id="tab-users">Registered Users</div>
-                    <div class="tab" onclick="switchTab('reports')" id="tab-reports">Reports</div>
-                    <div class="tab" onclick="switchTab('exports')" id="tab-exports">CSV Export</div>
-                    <div class="tab" onclick="switchTab('events')" id="tab-events">Event Attendance</div>
-                {% else %}
-                    <div class="tab active" onclick="switchTab('users')" id="tab-users">Students</div>
-                {% endif %}
-            </div>
+            <div class="sidebar-content">
+                <div class="dashboard-header">
+                    <div class="dashboard-title">
+                        <h2>{% if user_role == "faculty" %}Faculty Portal{% else %}Admin Dashboard{% endif %}</h2>
+                        <p>Manage attendance, students, and system settings</p>
+                    </div>
+                    {% if user_role == "admin" %}
+                        <a href="/register" class="btn btn-accent" style="text-decoration: none; white-space: nowrap;">
+                            Register Face
+                        </a>
+                    {% endif %}
+                </div>
 
             <!-- Filters Bar -->
-            <div id="filters-bar" style="display: flex; gap: 1rem; margin-bottom: 1.5rem; background: #F1F3F5; padding: 1rem; border-radius: 8px; border: 1px solid var(--border-color);">
-                <div style="flex: 1;">
-                    <label style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;">Search by Name/ID</label>
-                    <input type="text" id="search-input" placeholder="Enter name or ID..." oninput="debounceSearch()" style="width: 100%; padding: 0.6rem; background: white; border: 1px solid #ccc; border-radius: 4px; color: black;">
+            <div class="filters-bar">
+                <div class="filter-group">
+                    <label>Search</label>
+                    <input type="text" id="search-input" placeholder="Search by name or ID..." oninput="debounceSearch()">
                 </div>
-                <div style="width: 200px;">
-                    <label style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;">Filter by Date</label>
-                    <input type="date" id="date-filter" onchange="applyFilters()" style="width: 100%; padding: 0.6rem; background: white; border: 1px solid #ccc; border-radius: 4px; color: black;">
+                <div class="filter-group">
+                    <label>Date</label>
+                    <input type="date" id="date-filter" onchange="applyFilters()">
                 </div>
-                <div style="display: flex; align-items: flex-end;">
-                    <button class="btn btn-danger" onclick="clearFilters()" style="padding: 0.6rem 1rem;">Clear</button>
+                <div class="filter-button-group">
+                    <button class="btn btn-danger btn-small" onclick="clearFilters()">🔄 Clear</button>
                 </div>
             </div>
 
             <!-- Dashboard Section -->
-            <div id="section-dashboard">
+            <div id="section-dashboard" class="section active">
                 <div class="stats-grid" id="dashboard-widgets">
-                    <div class="stat-card"><span>Total Students</span><strong id="stat-total-students">0</strong></div>
-                    <div class="stat-card"><span>Total Courses</span><strong id="stat-total-courses">0</strong></div>
-                    <div class="stat-card"><span>Total Schedules</span><strong id="stat-total-schedules">0</strong></div>
-                    <div class="stat-card"><span>Today's Attendance</span><strong id="stat-today-attendance">0</strong></div>
-                    <div class="stat-card"><span>Active Classes</span><strong id="stat-active-classes">0</strong></div>
-                    <div class="stat-card"><span>Attendance Rate</span><strong id="stat-attendance-rate">0%</strong></div>
+                    <div class="stat-card">
+                        <span>Total Students</span>
+                        <strong id="stat-total-students">0</strong>
+                    </div>
+                    <div class="stat-card">
+                        <span>Total Courses</span>
+                        <strong id="stat-total-courses">0</strong>
+                    </div>
+                    <div class="stat-card">
+                        <span>Total Schedules</span>
+                        <strong id="stat-total-schedules">0</strong>
+                    </div>
+                    <div class="stat-card">
+                        <span>Today's Attendance</span>
+                        <strong id="stat-today-attendance">0</strong>
+                    </div>
+                    <div class="stat-card">
+                        <span>Active Classes</span>
+                        <strong id="stat-active-classes">0</strong>
+                    </div>
+                    <div class="stat-card">
+                        <span>Attendance Rate</span>
+                        <strong id="stat-attendance-rate">0%</strong>
+                    </div>
                 </div>
                 <div class="dashboard-row">
                     <div class="dashboard-panel">
@@ -71,14 +170,14 @@
                         <div id="daily-chart" class="mini-chart"></div>
                     </div>
                     <div class="dashboard-panel">
-                        <h3>Recent Attendance Logs</h3>
+                        <h3>Recent Check-ins</h3>
                         <div id="recent-dashboard-logs" class="recent-list">Loading...</div>
                     </div>
                 </div>
             </div>
 
             <!-- Attendance Logs Section -->
-            <div id="section-logs" style="display: none;">
+            <div id="section-logs" class="section">
                 <div id="sessions-container">
                     <div style="text-align: center; padding: 3rem; color: var(--text-muted);">Loading sessions...</div>
                 </div>
@@ -86,7 +185,7 @@
             </div>
 
             <!-- Gallery Section -->
-            <div id="section-gallery" style="display: none;">
+            <div id="section-gallery" class="section">
                 <div id="gallery-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1.5rem;">
                     <!-- Photos will be injected here -->
                 </div>
@@ -434,6 +533,8 @@
                         <tbody><tr><td colspan="6">Loading events...</td></tr></tbody>
                     </table>
                 </div>
+            </div>
+        </div>
             </div>
         </div>
     </div>
