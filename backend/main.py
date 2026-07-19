@@ -1,6 +1,8 @@
 import base64
 import time
+from urllib.parse import quote
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request, Form, HTTPException, Depends, File, UploadFile, Response, Cookie
+from backend.auth_helpers import authenticate_account, build_login_context, resolve_next_path
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -39,6 +41,21 @@ def require_roles(*roles):
             raise HTTPException(status_code=403, detail="You do not have permission to perform this action")
         return user_role
     return dependency
+
+
+def get_authenticated_user(admin_session: str = Cookie(None), user_role: str = Cookie(None)):
+    if admin_session != "valid" or user_role not in ("admin", "faculty"):
+        return None
+    return user_role
+
+
+def protected_page(request: Request, page_name: str, admin_session: str = Cookie(None), user_role: str = Cookie(None)):
+    role = get_authenticated_user(admin_session=admin_session, user_role=user_role)
+    if role is None:
+        redirect_url = f"/admin?next={quote(request.url.path)}"
+        return RedirectResponse(url=redirect_url)
+    return role
+
 
 def is_ip_allowed(client_ip: str) -> bool:
     return True
@@ -108,25 +125,29 @@ async def root(request: Request):
 # --- HTML Routes ---
 
 @app.get("/admin", response_class=HTMLResponse)
-async def admin_login(request: Request):
-    return templates.TemplateResponse(request=request, name="admin_login.html")
+async def admin_login(request: Request, next: str = None):
+    context = build_login_context(
+        next_value=next,
+        message="Please log in first to continue." if next else None,
+    )
+    return templates.TemplateResponse(request=request, name="admin_login.html", context=context)
 
 @app.get("/admin/dashboard", response_class=HTMLResponse)
 async def admin_dashboard_get(request: Request, admin_session: str = Cookie(None), user_role: str = Cookie(None)):
-    if admin_session != "valid":
-        return RedirectResponse(url="/admin")
-    if user_role not in ("admin", "faculty"):
-        return RedirectResponse(url="/admin")
+    auth = get_authenticated_user(admin_session=admin_session, user_role=user_role)
+    if auth is None:
+        return RedirectResponse(url=f"/admin?next={quote(request.url.path)}")
     return templates.TemplateResponse(request=request, name="admin_dashboard.html", context={"user_role": user_role})
 
 @app.post("/admin/dashboard", response_class=HTMLResponse)
-async def admin_dashboard_post(request: Request, username: str = Form("admin"), password: str = Form(...)):
-    username = username.strip().lower()
-    account = ACCOUNTS.get(username)
-    if not account or password != account["password"]:
-        return templates.TemplateResponse(request=request, name="admin_login.html", context={"error": "Invalid password"})
-    
-    resp = templates.TemplateResponse(request=request, name="admin_dashboard.html", context={"user_role": account["role"]})
+async def admin_dashboard_post(request: Request, username: str = Form("admin"), password: str = Form(...), next: str = Form(None)):
+    account, auth_error = authenticate_account(username, password, ACCOUNTS)
+    if auth_error:
+        context = build_login_context(next_value=next, error=auth_error)
+        return templates.TemplateResponse(request=request, name="admin_login.html", context=context)
+
+    redirect_target = resolve_next_path(next, "/admin/dashboard")
+    resp = RedirectResponse(url=redirect_target, status_code=303)
     resp.set_cookie(key="admin_session", value="valid", httponly=True, path="/", max_age=86400)
     resp.set_cookie(key="user_role", value=account["role"], httponly=True, path="/", max_age=86400)
     return resp
@@ -139,17 +160,23 @@ async def admin_logout(request: Request):
     return resp
 
 @app.get("/register", response_class=HTMLResponse)
-async def register_page(request: Request):
+async def register_page(request: Request, admin_session: str = Cookie(None), user_role: str = Cookie(None)):
+    auth = get_authenticated_user(admin_session=admin_session, user_role=user_role)
+    if auth is None:
+        return RedirectResponse(url=f"/admin?next={quote(request.url.path)}")
     return templates.TemplateResponse(request=request, name="registration.html")
 
 @app.get("/authenticate", response_class=HTMLResponse)
-async def authenticate_page(request: Request):
+async def authenticate_page(request: Request, admin_session: str = Cookie(None), user_role: str = Cookie(None)):
+    auth = get_authenticated_user(admin_session=admin_session, user_role=user_role)
+    if auth is None:
+        return RedirectResponse(url=f"/admin?next={quote(request.url.path)}")
     return templates.TemplateResponse(request=request, name="attendance.html")
 
 # --- API Routes ---
 
 @app.post("/api/register")
-async def register_student(data: RegistrationData):
+async def register_student(data: RegistrationData, user_role: str = Depends(require_roles("admin", "faculty"))):
     if len(data.images) == 0:
         raise HTTPException(status_code=400, detail="No images provided")
         
@@ -250,7 +277,7 @@ async def remove_log(id_number: str, log_date: str, session_name: str = None, us
     raise HTTPException(status_code=500, detail="Failed to delete log")
 
 @app.get("/api/students/{id_number}")
-async def get_student(id_number: str):
+async def get_student(id_number: str, user_role: str = Depends(require_roles("admin", "faculty"))):
     student = get_student_by_id(id_number)
     if student:
         return student
