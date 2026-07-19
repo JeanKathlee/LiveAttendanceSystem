@@ -20,37 +20,43 @@
     </nav>
 
     <div class="container">
-        <div class="glass-panel">
-            <h2 style="color: var(--usjr-gold); margin-bottom: 1.5rem; text-align: center;">New Face Registration</h2>
-
-            <div id="form-section">
-                <div class="input-group" style="display: flex; gap: 1rem; align-items: flex-end;">
-                    <div style="flex: 1;">
-                        <label for="idnum">ID Number</label>
-                        <input type="text" id="idnum" placeholder="2023-12345" required>
-                    </div>
-                    <button class="btn btn-accent" onclick="lookupStudent()" id="btn-lookup">Lookup ID</button>
+        <div class="glass-panel registration-shell">
+            <div class="registration-card">
+                <div class="page-header" style="text-align: center; border-bottom: none; padding-bottom: 0; margin-bottom: 1rem;">
+                    <h2>New Face Registration</h2>
+                    <p>Lookup a student, capture their face, and save the profile securely.</p>
                 </div>
-            </div>
 
-            <div id="greeting-section" style="display: none; text-align: center; margin: 1.5rem 0;">
-                <h3 style="color: var(--usjr-gold); font-size: 1.8rem;" id="student-greeting">Hello!</h3>
-            </div>
+                <div class="info-note">Tip: Keep the face centered and well lit. The system captures 15 images automatically, so keep still until the process finishes.</div>
 
-            <div class="camera-container" id="camera-section" style="display: none;">
-                <video id="video" autoplay playsinline></video>
-                <div id="overlay-status" class="overlay-status" style="display: none;">CAPTURING (0/15)</div>
-                <canvas id="canvas" style="display: none;"></canvas>
-            </div>
+                <div id="form-section">
+                    <div class="input-group input-group-inline">
+                        <div>
+                            <label for="idnum">ID Number</label>
+                            <input type="text" id="idnum" placeholder="2023-12345" required>
+                        </div>
+                        <button class="btn btn-accent" onclick="lookupStudent()" id="btn-lookup">Lookup ID</button>
+                    </div>
+                </div>
 
-            <div class="progress-bar-container" style="display: none;" id="progress-container">
-                <div class="progress-bar" id="progress-bar"></div>
-            </div>
+                <div id="greeting-section" style="display: none; text-align: center; margin: 1.25rem 0;">
+                    <h3 style="color: var(--primary-blue); font-size: 1.4rem;" id="student-greeting">Hello!</h3>
+                </div>
 
-            <div style="text-align: center; margin-top: 1.5rem;">
-                <button id="btn-ready" class="btn btn-accent" style="display: none;" onclick="startCapturePhase()">Start
-                    Registration</button>
-                <div id="status-msg" style="margin-top: 1rem; color: var(--usjr-gold); font-weight: bold;"></div>
+                <div class="camera-container" id="camera-section" style="display: none;">
+                    <video id="video" autoplay playsinline></video>
+                    <div id="overlay-status" class="overlay-status" style="display: none;">CAPTURING (0/15)</div>
+                    <canvas id="canvas" style="display: none;"></canvas>
+                </div>
+
+                <div class="progress-bar-container" style="display: none;" id="progress-container">
+                    <div class="progress-bar" id="progress-bar"></div>
+                </div>
+
+                <div style="text-align: center; margin-top: 1rem;">
+                    <button id="btn-ready" class="btn btn-accent" style="display: none;" onclick="startCapturePhase()">Start Registration</button>
+                    <div id="status-msg" class="registration-status"></div>
+                </div>
             </div>
         </div>
     </div>
@@ -60,6 +66,7 @@
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
         const btnReady = document.getElementById('btn-ready');
+        const btnLookup = document.getElementById('btn-lookup');
         const btnNext = document.getElementById('btn-next');
         const overlayStatus = document.getElementById('overlay-status');
         const progressBar = document.getElementById('progress-bar');
@@ -72,6 +79,12 @@
         let captureInterval = null;
         let studentFirstName = "";
         let studentLastName = "";
+
+        function setLookupBusy(isBusy) {
+            if (!btnLookup) return;
+            btnLookup.disabled = isBusy;
+            btnLookup.textContent = isBusy ? 'Checking...' : 'Lookup ID';
+        }
 
         // Initialize camera
         async function initCamera() {
@@ -89,8 +102,9 @@
         async function lookupStudent() {
             const idnum = document.getElementById('idnum').value.trim();
             if (!idnum) return;
-            statusMsg.innerText = "Looking up...";
-            statusMsg.style.color = "var(--text-muted)";
+            setLookupBusy(true);
+            statusMsg.innerText = "Checking roster...";
+            statusMsg.className = 'registration-status';
 
             try {
                 const res = await fetch(`/api/students/${idnum}`);
@@ -109,13 +123,18 @@
                     document.getElementById('camera-section').style.display = 'block';
                     btnReady.style.display = 'inline-block';
                     statusMsg.innerText = "";
+                    statusMsg.className = 'registration-status';
                 } else {
                     statusMsg.innerText = "Error: ID not found in master roster. Please contact admin.";
-                    statusMsg.style.color = "var(--usjr-red)";
+                    statusMsg.className = 'registration-status error';
+                    statusMsg.style.color = "";
                 }
             } catch (e) {
                 statusMsg.innerText = "Error connecting to server.";
-                statusMsg.style.color = "var(--usjr-red)";
+                statusMsg.className = 'registration-status error';
+                statusMsg.style.color = "";
+            } finally {
+                setLookupBusy(false);
             }
         }
 
@@ -169,6 +188,7 @@
             progressBar.style.width = '100%';
             progressBar.style.backgroundColor = 'var(--usjr-gold)';
             statusMsg.innerText = "Please wait, saving to Database...";
+            statusMsg.className = 'registration-status';
 
             const payload = {
                 first_name: studentFirstName,
@@ -186,17 +206,20 @@
 
                 if (response.ok) {
                     statusMsg.innerText = "SUCCESS! Student registered.";
-                    statusMsg.style.color = "var(--usjr-green)";
+                    statusMsg.className = 'registration-status success';
+                    statusMsg.style.color = "";
                     overlayStatus.style.display = 'none';
                     setTimeout(() => window.location.href = "/admin/dashboard", 2000);
                 } else {
                     const err = await response.json();
                     statusMsg.innerText = `Error: ${err.detail}`;
-                    statusMsg.style.color = "var(--usjr-red)";
+                    statusMsg.className = 'registration-status error';
+                    statusMsg.style.color = "";
                 }
             } catch (e) {
                 statusMsg.innerText = "Server error occurred.";
-                statusMsg.style.color = "var(--usjr-red)";
+                statusMsg.className = 'registration-status error';
+                statusMsg.style.color = "";
             }
         }
     </script>

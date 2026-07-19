@@ -6,119 +6,6 @@
     <title>Admin Login - Live Attendance System</title>
     <link rel="stylesheet" href="/static/style.css">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        .login-container {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: calc(100vh - 100px);
-        }
-
-        .login-panel {
-            width: 100%;
-            max-width: 400px;
-            background: white;
-            border-radius: 12px;
-            padding: 3rem;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.08);
-            border: 1px solid var(--border-color);
-        }
-
-        .login-header {
-            text-align: center;
-            margin-bottom: 2.5rem;
-        }
-
-        .login-header h2 {
-            color: var(--primary-blue);
-            font-size: 1.8rem;
-            margin-bottom: 0.5rem;
-            font-weight: 700;
-        }
-
-        .login-header p {
-            color: var(--text-muted);
-            font-size: 0.95rem;
-        }
-
-        .error-message {
-            background: rgba(220, 38, 38, 0.1);
-            border-left: 4px solid var(--danger-red);
-            color: var(--danger-red);
-            padding: 1rem;
-            border-radius: 8px;
-            margin-bottom: 1.5rem;
-            font-weight: 600;
-            font-size: 0.9rem;
-        }
-
-        .form-group {
-            margin-bottom: 1.5rem;
-        }
-
-        .form-group label {
-            display: block;
-            font-weight: 700;
-            color: var(--text-main);
-            margin-bottom: 0.6rem;
-            font-size: 0.9rem;
-            text-transform: uppercase;
-            letter-spacing: 0.3px;
-        }
-
-        .form-group select,
-        .form-group input {
-            width: 100%;
-            padding: 0.85rem;
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            font-size: 0.95rem;
-            background: white;
-            color: var(--text-main);
-            transition: all 0.2s ease;
-            font-family: 'Outfit', sans-serif;
-        }
-
-        .form-group select:focus,
-        .form-group input:focus {
-            outline: none;
-            border-color: var(--primary-blue);
-            box-shadow: 0 0 0 4px var(--primary-blue-light);
-            background: white;
-        }
-
-        .login-button {
-            width: 100%;
-            padding: 0.9rem;
-            background: linear-gradient(135deg, var(--primary-blue) 0%, #1E40AF 100%);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-weight: 700;
-            font-size: 0.95rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            box-shadow: 0 4px 12px rgba(30, 58, 138, 0.2);
-        }
-
-        .login-button:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 8px 24px rgba(30, 58, 138, 0.3);
-        }
-
-        .login-button:active {
-            transform: translateY(0);
-        }
-
-        .login-footer {
-            text-align: center;
-            margin-top: 1.5rem;
-            color: var(--text-muted);
-            font-size: 0.85rem;
-        }
-    </style>
 </head>
 <body>
     <nav class="navbar">
@@ -136,6 +23,11 @@
                 <p>Secure Access Required</p>
             </div>
 
+            {% if message %}
+            <div class="info-message">
+                {{ message }}
+            </div>
+            {% endif %}
             {% if error %}
             <div class="error-message">
                 {{ error }}
@@ -143,9 +35,22 @@
             {% endif %}
 
             <form action="/admin/dashboard" method="POST">
+                {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+                {% endif %}
+
+                <div class="helper-box" role="note">
+                    <strong>Need help?</strong> Use the admin or faculty credentials shown in the system documentation.
+                </div>
+
+                <div class="helper-list" role="note">
+                    <div class="helper-item">Choose the correct account type before signing in.</div>
+                    <div class="helper-item">Passwords are case-sensitive and should be entered carefully.</div>
+                </div>
+
                 <div class="form-group">
                     <label for="username">Account Type</label>
-                    <select id="username" name="username" required>
+                    <select id="username" name="username" required autocomplete="username">
                         <option value="">-- Select Account --</option>
                         <option value="admin">Administrator</option>
                         <option value="faculty">Faculty</option>
@@ -154,7 +59,10 @@
 
                 <div class="form-group">
                     <label for="password">Password</label>
-                    <input type="password" id="password" name="password" placeholder="Enter password" required>
+                    <div class="password-input-wrap">
+                        <input type="password" id="password" name="password" placeholder="Enter password" required autocomplete="current-password">
+                        <button type="button" class="password-toggle" id="password-toggle" onclick="togglePasswordVisibility()">Show</button>
+                    </div>
                 </div>
 
                 <button type="submit" class="login-button">Sign In</button>
@@ -165,5 +73,16 @@
             </form>
         </div>
     </div>
+
+    <script>
+        function togglePasswordVisibility() {
+            const passwordInput = document.getElementById('password');
+            const toggleButton = document.getElementById('password-toggle');
+            const isPassword = passwordInput.type === 'password';
+
+            passwordInput.type = isPassword ? 'text' : 'password';
+            toggleButton.textContent = isPassword ? 'Hide' : 'Show';
+        }
+    </script>
 </body>
 </html>

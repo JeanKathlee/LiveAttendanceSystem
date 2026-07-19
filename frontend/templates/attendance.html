@@ -45,13 +45,13 @@
         }
 
         .start-card {
-            background: rgba(255, 255, 255, 0.9);
+            background: rgba(255, 255, 255, 0.95);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.7);
-            padding: clamp(2.5rem, 7vh, 4.5rem) clamp(1.5rem, 5vw, 4rem);
-            border-radius: 28px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            padding: clamp(2.2rem, 6vh, 3.8rem) clamp(1.4rem, 4.5vw, 3rem);
+            border-radius: 22px;
+            box-shadow: 0 18px 45px rgba(15, 23, 42, 0.06);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -101,35 +101,32 @@
             flex-direction: column;
             gap: 1rem;
             min-width: 0;
-            /* Important for flex child sizing */
             height: 100%;
         }
 
         .header {
-            font-size: clamp(1.2rem, 4vh, 1.8rem);
-            font-weight: 600;
-            color: var(--usjr-green);
+            font-size: clamp(1.2rem, 4vh, 1.7rem);
+            font-weight: 700;
+            color: var(--primary-blue);
             text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-bottom: -0.2rem;
+            letter-spacing: 0.8px;
+            margin-bottom: 0.1rem;
         }
 
         /* CAMERA PANEL */
         .camera-panel {
             flex: 1 1 0px;
-            /* Takes up most vertical space */
             background: #000;
-            border: 2px solid var(--border-color);
-            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
             position: relative;
             overflow: hidden;
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.07);
             transition: all 0.3s;
             min-height: 0;
-            /* Vital to allow collapsing down on small screens */
         }
 
         .camera-panel.active {
@@ -196,35 +193,34 @@
             gap: 1rem;
             height: clamp(50px, 12vh, 70px);
             min-height: 50px;
+            align-items: center;
         }
 
         .start-class-btn {
             width: min(580px, 95%);
-            padding: clamp(1.2rem, 3.2vh, 1.8rem) clamp(2rem, 5vw, 3.5rem);
-            font-size: clamp(1.5rem, 4vh, 2.1rem);
-            border-radius: 50px;
-            border: 2px solid rgba(255, 255, 255, 0.15);
+            padding: clamp(1rem, 2.8vh, 1.5rem) clamp(1.6rem, 4.5vw, 2.8rem);
+            font-size: clamp(1.2rem, 3.3vh, 1.8rem);
+            border-radius: 999px;
+            border: none;
             background: linear-gradient(135deg, var(--usjr-green) 0%, #16A085 100%);
             color: white;
             font-weight: 700;
             cursor: pointer;
-            box-shadow: 0 15px 35px rgba(14, 102, 85, 0.35), 0 0 0 0px rgba(212, 175, 55, 0.3);
-            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 12px 28px rgba(14, 102, 85, 0.22);
+            transition: all 0.3s ease;
             text-transform: uppercase;
-            letter-spacing: 1.5px;
+            letter-spacing: 1px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 0.8rem;
-            animation: pulse-btn 2.5s infinite ease-in-out;
-            margin-top: 1.5rem;
+            margin-top: 1.25rem;
         }
 
         .start-class-btn:hover {
             background: linear-gradient(135deg, var(--usjr-green-hover) 0%, #1abc9c 100%);
-            transform: translateY(-5px) scale(1.03);
-            box-shadow: 0 20px 40px rgba(14, 102, 85, 0.5), 0 0 25px rgba(212, 175, 55, 0.45);
-            animation-play-state: paused;
+            transform: translateY(-2px);
+            box-shadow: 0 16px 32px rgba(14, 102, 85, 0.28);
         }
 
         .start-class-btn:active {
@@ -257,16 +253,21 @@
             }
         }
 
+        .start-help-card {
+            max-width: 520px;
+            margin-top: 0.2rem;
+        }
+
         .start-attendance-btn {
             flex: 2 1 0px;
             border-radius: 10px;
             border: none;
             background: var(--usjr-green);
             color: white;
-            font-size: clamp(1rem, 3vh, 1.4rem);
+            font-size: clamp(0.95rem, 2.7vh, 1.25rem);
             font-weight: 700;
             cursor: pointer;
-            box-shadow: 0 0 20px rgba(14, 102, 85, 0.2);
+            box-shadow: 0 8px 20px rgba(14, 102, 85, 0.16);
             transition: all 0.3s;
             text-transform: uppercase;
         }
@@ -293,7 +294,7 @@
             border: none;
             background: var(--usjr-red);
             color: white;
-            font-size: clamp(0.9rem, 2.5vh, 1.1rem);
+            font-size: clamp(0.85rem, 2.3vh, 1rem);
             font-weight: 700;
             cursor: pointer;
             transition: all 0.3s;
@@ -312,7 +313,7 @@
             border-left: 1px solid var(--border-color);
             display: flex;
             flex-direction: column;
-            box-shadow: -5px 0 20px rgba(0, 0, 0, 0.02);
+            box-shadow: -4px 0 16px rgba(15, 23, 42, 0.03);
             height: 100%;
         }
 
@@ -358,11 +359,12 @@
             gap: 0.8rem;
             animation: slideIn 0.3s ease-out;
             background: #FFFFFF;
-            transition: background-color 0.3s;
+            transition: background-color 0.3s, transform 0.2s ease;
         }
 
         .log-item:hover {
             background: #F8F9FA;
+            transform: translateX(2px);
         }
 
         @keyframes slideIn {
@@ -378,8 +380,12 @@
         }
 
         .log-icon {
-            color: var(--usjr-green);
-            font-size: clamp(1rem, 2.8vh, 1.2rem);
+            width: 0.5rem;
+            height: 0.5rem;
+            border-radius: 50%;
+            background: var(--usjr-green);
+            flex-shrink: 0;
+            margin-left: 0.2rem;
         }
 
         .log-name {
@@ -566,6 +572,7 @@
                 </svg>
                 START SCHEDULE
             </button>
+            <div class="info-note start-help-card">Tip: Pick the correct laboratory, then start the class only when the camera and the room are ready.</div>
         </div>
     </div>
 
@@ -577,10 +584,10 @@
             <div class="header" id="session-header-text">Event Session</div>
 
             <div class="camera-panel" id="camera-panel">
-                <div class="live-badge" id="live-badge">🔴 LIVE: Scanning...</div>
+                <div class="live-badge" id="live-badge">LIVE: Scanning...</div>
 
                 <div class="inactive-text" id="inactive-text">
-                    <div style="font-size: 5rem; margin-bottom: 1rem; opacity: 0.5;">📷</div>
+                    <div style="font-size: 2rem; margin-bottom: 1rem; opacity: 0.6; font-weight: 600;">Camera Ready</div>
                     Camera Inactive<br>
                     <span style="font-size: 1.2rem; opacity: 0.7;">Press "Start Attendance" to turn on scanner</span>
                 </div>
@@ -590,9 +597,9 @@
             </div>
 
             <div class="controls">
-                <button id="btn-attendance" class="start-attendance-btn" onclick="toggleAttendance()">▶ START
+                <button id="btn-attendance" class="start-attendance-btn" onclick="toggleAttendance()">START
                     ATTENDANCE</button>
-                <button class="end-btn" onclick="endClass()">🛑 END SESSION</button>
+                <button class="end-btn" onclick="endClass()">END SESSION</button>
             </div>
         </div>
 
@@ -1139,7 +1146,7 @@
                 const valOut = (type === 'TIME OUT' || type === 'COMPLETED') ? timeStr : '--:--:--';
 
                 item.innerHTML = `
-                    <div class="log-icon">👤</div>
+                    <div class="log-icon"></div>
                     <div style="flex-grow: 1;">
                         <div class="log-name">${name}</div>
                         <div class="log-badges">
