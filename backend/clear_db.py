@@ -33,9 +33,9 @@ def clear_database():
                 return
 
             # 2. Confirmation prompt
-            confirm = input("⚠️  WARNING: This will permanently delete all registered students and attendance logs! \nAre you absolutely sure you want to proceed? (Type 'yes' to confirm): ")
+            confirm = input("WARNING: This will permanently delete all registered students and attendance logs! \nAre you absolutely sure you want to proceed? (Type 'yes' to confirm): ")
             if confirm.strip().lower() != 'yes':
-                print("\n❌ Operation cancelled. No records were deleted.")
+                print("\nOperation cancelled. No records were deleted.")
                 return
 
             print("\nClearing tables...")
@@ -43,10 +43,10 @@ def clear_database():
             cur.execute("TRUNCATE TABLE students, attendance_logs RESTART IDENTITY CASCADE;")
             conn.commit()
             
-            print("🎉 Success! The database has been completely cleared and reset.")
+            print("Success! The database has been completely cleared and reset.")
             
     except Exception as e:
-        print(f"\n❌ Error connecting or clearing database: {e}")
+        print(f"\nError connecting or clearing database: {e}")
         if 'conn' in locals() and conn:
             conn.rollback()
     finally:

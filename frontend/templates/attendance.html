@@ -182,6 +182,39 @@
             gap: 0.5rem;
         }
 
+        .camera-placeholder-mark {
+            width: 58px;
+            height: 42px;
+            border: 3px solid currentColor;
+            border-radius: 8px;
+            margin-bottom: 0.75rem;
+            position: relative;
+        }
+
+        .camera-placeholder-mark::before {
+            content: "";
+            position: absolute;
+            width: 13px;
+            height: 13px;
+            border: 3px solid currentColor;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .camera-placeholder-mark::after {
+            content: "";
+            position: absolute;
+            width: 14px;
+            height: 6px;
+            border: 3px solid currentColor;
+            border-bottom: 0;
+            border-radius: 4px 4px 0 0;
+            top: -9px;
+            left: 8px;
+        }
+
         .live-badge {
             position: absolute;
             top: 15px;
@@ -195,6 +228,17 @@
             font-size: clamp(0.8rem, 2.5vh, 1.1rem);
             z-index: 20;
             display: none;
+        }
+
+        .live-badge::before {
+            content: "";
+            width: 9px;
+            height: 9px;
+            margin-right: 0.55rem;
+            display: inline-block;
+            background: #EF4444;
+            border-radius: 50%;
+            box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.16);
         }
 
         /* CONTROLS (Extremely streamlined to give camera maximum height) */
@@ -408,8 +452,17 @@
         }
 
         .log-icon {
+            width: 2.2rem;
+            height: 2.2rem;
+            flex: 0 0 2.2rem;
+            display: grid;
+            place-items: center;
+            border-radius: 50%;
             color: var(--usjr-green);
-            font-size: clamp(1rem, 2.8vh, 1.2rem);
+            background: #E8F8F5;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
         }
 
         .log-name {
@@ -607,10 +660,10 @@
             <div class="header" id="session-header-text">Event Session</div>
 
             <div class="camera-panel" id="camera-panel">
-                <div class="live-badge" id="live-badge">🔴 LIVE: Scanning...</div>
+                <div class="live-badge" id="live-badge">LIVE SCANNING</div>
 
                 <div class="inactive-text" id="inactive-text">
-                    <div style="font-size: 5rem; margin-bottom: 1rem; opacity: 0.5;">📷</div>
+                    <div class="camera-placeholder-mark" aria-hidden="true"></div>
                     Camera Inactive<br>
                     <span style="font-size: 1.2rem; opacity: 0.7;">Press "Start Attendance" to turn on scanner</span>
                 </div>
@@ -620,9 +673,9 @@
             </div>
 
             <div class="controls">
-                <button id="btn-attendance" class="start-attendance-btn" onclick="toggleAttendance()">▶ START
+                <button id="btn-attendance" class="start-attendance-btn" onclick="toggleAttendance()">START
                     ATTENDANCE</button>
-                <button class="end-btn" onclick="endClass()">🛑 END SESSION</button>
+                <button class="end-btn" onclick="endClass()">END SESSION</button>
             </div>
         </div>
 
@@ -686,6 +739,16 @@
                 '"': '&quot;',
                 "'": '&#39;'
             }[char]));
+        }
+
+        function getInitials(name) {
+            return String(name || '')
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map(part => part[0].toUpperCase())
+                .join('') || '--';
         }
 
         const laboratorySelect = document.getElementById('laboratory-select');
@@ -888,7 +951,7 @@
                 return true;
             } catch (err) {
                 console.error("Camera Error:", err);
-                inactiveText.innerHTML = "<div style='font-size: 3rem;'>🚫</div>Camera Error.<br>Please allow permissions.";
+                inactiveText.innerHTML = "<div class='camera-placeholder-mark' aria-hidden='true'></div>Camera Error.<br>Please allow permissions.";
                 inactiveText.style.display = 'flex';
                 video.style.display = 'none';
                 overlay.style.display = 'none';
@@ -1074,7 +1137,7 @@
             overlay.style.display = 'none';
             inactiveText.style.display = 'flex';
             inactiveText.innerHTML = `
-                <div style="font-size: 5rem; margin-bottom: 1rem; opacity: 0.5;">📷</div>
+                <div class="camera-placeholder-mark" aria-hidden="true"></div>
                 Camera Inactive<br>
                 <span style="font-size: 1.2rem; opacity: 0.7;">Press "Start Attendance" to turn on scanner</span>
             `;
@@ -1192,9 +1255,9 @@
                 const valOut = (type === 'TIME OUT' || type === 'COMPLETED') ? timeStr : '--:--:--';
 
                 item.innerHTML = `
-                    <div class="log-icon">👤</div>
+                    <div class="log-icon">${getInitials(name)}</div>
                     <div style="flex-grow: 1;">
-                        <div class="log-name">${name}</div>
+                        <div class="log-name">${escapeHtml(name)}</div>
                         <div class="log-badges">
                             <span class="badge-in" style="display: ${showIn};">IN <span class="log-time time-in">${valIn}</span></span>
                             <span class="badge-out" style="display: ${showOut};">OUT <span class="log-time time-out">${valOut}</span></span>
@@ -1264,9 +1327,9 @@
             const showOut = log.time_out ? 'inline-flex' : 'none';
 
             item.innerHTML = `
-                <div class="log-icon">👤</div>
+                <div class="log-icon">${getInitials(`${log.first_name} ${log.last_name}`)}</div>
                 <div style="flex-grow: 1;">
-                    <div class="log-name">${log.first_name} ${log.last_name}</div>
+                    <div class="log-name">${escapeHtml(log.first_name)} ${escapeHtml(log.last_name)}</div>
                     <div class="log-badges">
                         <span class="badge-in" style="display: ${showIn};">IN <span class="log-time time-in">${timeInStr}</span></span>
                         <span class="badge-out" style="display: ${showOut};">OUT <span class="log-time time-out">${timeOutStr}</span></span>

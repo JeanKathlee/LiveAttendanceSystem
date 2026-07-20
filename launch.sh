@@ -10,8 +10,24 @@ if [ -d "venv" ]; then
     source venv/bin/activate
 fi
 
-# Detect local IP address
-LOCAL_IP=$(ip route get 1.2.3.4 | awk '{print $7}' | tr -d '\n')
+# Detect local IP address in a cross-platform way
+LOCAL_IP=$(python3 - <<'PY'
+import socket
+for host in ('127.0.0.1', 'localhost'):
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect((host, 80))
+        addr = s.getsockname()[0]
+        s.close()
+        if addr and addr != '127.0.0.1':
+            print(addr)
+            break
+    except Exception:
+        continue
+else:
+    print('127.0.0.1')
+PY
+)
 
 echo "[SYSTEM] Starting Face Recognition Attendance System..."
 echo "[SYSTEM] Local URL: http://localhost:8001/authenticate"

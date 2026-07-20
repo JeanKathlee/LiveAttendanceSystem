@@ -74,6 +74,52 @@ def ensure_schedule_schema():
     try:
         conn = get_db_connection()
         with conn.cursor() as cur:
+            try:
+                cur.execute("CREATE EXTENSION IF NOT EXISTS vector;")
+            except Exception as ext_error:
+                print(f"[DB] pgvector extension unavailable: {ext_error}")
+                conn.rollback()
+
+            vector_type = "vector(512)"
+            try:
+                cur.execute("SELECT 1 FROM pg_type WHERE typname = 'vector'")
+                if not cur.fetchone():
+                    raise Exception("vector type is not available")
+            except Exception:
+                vector_type = "TEXT"
+                print("[DB] Falling back to TEXT storage for face vectors; face matching may be limited.")
+
+            cur.execute(f"""
+                CREATE TABLE IF NOT EXISTS students (
+                    id SERIAL PRIMARY KEY,
+                    first_name TEXT NOT NULL,
+                    last_name TEXT NOT NULL,
+                    id_number TEXT UNIQUE NOT NULL,
+                    face_centroid {vector_type},
+                    is_active BOOLEAN DEFAULT TRUE,
+                    registered_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    course_program TEXT,
+                    year_level TEXT,
+                    student_photo TEXT
+                );
+            """)
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS attendance_logs (
+                    id SERIAL PRIMARY KEY,
+                    student_id_number TEXT REFERENCES students(id_number) ON DELETE CASCADE,
+                    log_type TEXT NOT NULL CHECK (log_type IN ('TIME IN', 'TIME OUT')),
+                    photo_evidence TEXT,
+                    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    session_name TEXT,
+                    is_active BOOLEAN DEFAULT TRUE,
+                    schedule_id INTEGER,
+                    course_code TEXT,
+                    course_name TEXT,
+                    section TEXT,
+                    laboratory TEXT,
+                    event_id INTEGER
+                );
+            """)
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS academic_terms (
                     id SERIAL PRIMARY KEY,
@@ -91,7 +137,9 @@ def ensure_schedule_schema():
                     offer_code TEXT UNIQUE NOT NULL,
                     course_name TEXT NOT NULL,
                     is_active BOOLEAN DEFAULT TRUE,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    instructor TEXT,
+                    room TEXT
                 );
             """)
             cur.execute("""
@@ -116,24 +164,24 @@ def ensure_schedule_schema():
                     start_time TIME NOT NULL,
                     end_time TIME NOT NULL,
                     is_active BOOLEAN DEFAULT TRUE,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    term_id INTEGER REFERENCES academic_terms(id)
                 );
             """)
             cur.execute("ALTER TABLE course_rosters ADD COLUMN IF NOT EXISTS course_name TEXT;")
             cur.execute("ALTER TABLE class_schedules ADD COLUMN IF NOT EXISTS course_name TEXT;")
-            cur.execute("ALTER TABLE class_schedules ADD COLUMN IF NOT EXISTS term_id INTEGER REFERENCES academic_terms(id);")
             cur.execute("ALTER TABLE attendance_logs ADD COLUMN IF NOT EXISTS schedule_id INTEGER;")
             cur.execute("ALTER TABLE attendance_logs ADD COLUMN IF NOT EXISTS course_code TEXT;")
             cur.execute("ALTER TABLE attendance_logs ADD COLUMN IF NOT EXISTS course_name TEXT;")
             cur.execute("ALTER TABLE attendance_logs ADD COLUMN IF NOT EXISTS section TEXT;")
             cur.execute("ALTER TABLE attendance_logs ADD COLUMN IF NOT EXISTS laboratory TEXT;")
             cur.execute("ALTER TABLE attendance_logs ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE;")
+            cur.execute("ALTER TABLE attendance_logs ADD COLUMN IF NOT EXISTS session_name TEXT;")
+            cur.execute("ALTER TABLE attendance_logs ADD COLUMN IF NOT EXISTS event_id INTEGER;")
             cur.execute("UPDATE attendance_logs SET is_active = TRUE WHERE is_active IS NULL;")
             cur.execute("ALTER TABLE students ADD COLUMN IF NOT EXISTS course_program TEXT;")
             cur.execute("ALTER TABLE students ADD COLUMN IF NOT EXISTS year_level TEXT;")
             cur.execute("ALTER TABLE students ADD COLUMN IF NOT EXISTS student_photo TEXT;")
-            cur.execute("ALTER TABLE course_offerings ADD COLUMN IF NOT EXISTS instructor TEXT;")
-            cur.execute("ALTER TABLE course_offerings ADD COLUMN IF NOT EXISTS room TEXT;")
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS events (
                     id SERIAL PRIMARY KEY,
@@ -146,7 +194,6 @@ def ensure_schedule_schema():
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """)
-            cur.execute("ALTER TABLE attendance_logs ADD COLUMN IF NOT EXISTS event_id INTEGER;")
         conn.commit()
         return True
     except Exception as e:
@@ -283,10 +330,26 @@ def get_all_registered_faces():
         with conn.cursor() as cur:
             cur.execute("SELECT first_name, last_name, id_number, face_centroid FROM students WHERE is_active = TRUE AND face_centroid IS NOT NULL")
             rows = cur.fetchall()
-            names = [f"{row[0]} {row[1]}" for row in rows]
-            ids = [row[2] for row in rows]
-            vectors = [np.array(row[3]) for row in rows]
-        return names, ids, np.array(vectors)
+            names, ids, vectors = [], [], []
+            for first_name, last_name, id_number, stored_vector in rows:
+                # PostgreSQL installations without pgvector use the TEXT
+                # fallback. psycopg then returns values like
+                # "{0.12,-0.04,...}", which must be parsed before NumPy can
+                # compare it with a live embedding.
+                if isinstance(stored_vector, str):
+                    vector = np.fromstring(stored_vector.strip().strip("{}[]"), sep=",", dtype=np.float32)
+                else:
+                    vector = np.asarray(stored_vector, dtype=np.float32).reshape(-1)
+
+                if vector.size != 512:
+                    print(f"[DB] Ignoring invalid face vector for {id_number}: expected 512 values, got {vector.size}")
+                    continue
+
+                names.append(f"{first_name} {last_name}")
+                ids.append(id_number)
+                vectors.append(vector)
+
+        return names, ids, np.vstack(vectors) if vectors else np.empty((0, 512), dtype=np.float32)
     except Exception as e:
         print(f"[DB] Error loading known faces: {e}")
         return [], [], np.array([])
@@ -497,7 +560,9 @@ def get_all_students():
             } for r in rows]
     except Exception as e:
         print(f"[DB] Error fetching students: {e}")
-        return []
+        # Callers need to distinguish an actually empty roster from an
+        # unavailable database; returning [] here made saved records look lost.
+        raise
     finally:
         if 'conn' in locals() and conn:
             conn.close()
@@ -522,6 +587,7 @@ def get_student_by_id(id_number: str):
 def import_students_from_csv(csv_text: str):
     """Imports a roster from CSV. Required: ID, First Name, Last Name. Optional: Course/Program, Year Level, Student Photo."""
     try:
+        ensure_schedule_schema()
         conn = get_db_connection()
         reader = csv.DictReader(io.StringIO(csv_text))
         rows = list(reader)

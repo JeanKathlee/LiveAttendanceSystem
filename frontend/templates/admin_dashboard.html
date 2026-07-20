@@ -122,7 +122,7 @@
                 </div>
 
             <!-- Filters Bar -->
-            <div class="filters-bar">
+            <div id="filters-bar" class="filters-bar">
                 <div class="filter-group">
                     <label>Search</label>
                     <input type="text" id="search-input" placeholder="Search by name or ID..." oninput="debounceSearch()">
@@ -132,7 +132,7 @@
                     <input type="date" id="date-filter" onchange="applyFilters()">
                 </div>
                 <div class="filter-button-group">
-                    <button class="btn btn-danger btn-small" onclick="clearFilters()">🔄 Clear</button>
+                    <button class="btn btn-danger btn-small" onclick="clearFilters()">Clear</button>
                 </div>
             </div>
 
@@ -449,9 +449,9 @@
                     <div style="flex: 1; min-width: 180px;">
                         <label style="display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.3rem;">Status Filter</label>
                         <select id="user-status-filter" onchange="filterRoster()" style="width: 100%; padding: 0.6rem; background: white; border: 1px solid #ccc; border-radius: 4px; color: black; font-family: inherit; font-weight: 500; height: 38px; cursor: pointer;">
-                            <option value="all">📁 Show All Users</option>
-                            <option value="registered">🟢 Registered (Has Face)</option>
-                            <option value="pending">🟡 Pending (No Face)</option>
+                            <option value="all">All students</option>
+                            <option value="registered">Registered face</option>
+                            <option value="pending">Face registration pending</option>
                         </select>
                     </div>
                     <div>
@@ -544,7 +544,7 @@
         <div class="glass-panel modal-content" onclick="event.stopPropagation()">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem;">
                 <h3 style="color: var(--usjr-gold); margin: 0;">Attendance Evidence</h3>
-                <button class="btn btn-danger" style="padding: 0.2rem 0.6rem; border-radius: 50%;" onclick="closeModal()">×</button>
+                <button class="btn btn-danger" style="padding: 0.35rem 0.7rem;" onclick="closeModal()">Close</button>
             </div>
             
             <div id="evidence-container" style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
@@ -922,13 +922,13 @@
         }
         .session-title-text {
             font-weight: 700;
-            color: var(--usjr-green); /* Highly legible deep green */
+            color: var(--usjr-green);
             font-size: 1.1rem;
             letter-spacing: 0.5px;
         }
         .session-badge {
             background: var(--usjr-green);
-            color: white;
+            color: black;
             padding: 0.25rem 0.75rem;
             border-radius: 20px;
             font-size: 0.8rem;
@@ -1233,7 +1233,10 @@
     <script>
         const USER_ROLE = "{{ user_role|default('admin') }}";
         const IS_ADMIN = USER_ROLE === "admin";
-        let currentActiveTab = IS_ADMIN ? 'dashboard' : 'users';
+        const requestedTab = new URLSearchParams(window.location.search).get('tab');
+        const savedTab = sessionStorage.getItem('dashboard-active-tab');
+        const validTabs = ['dashboard', 'logs', 'gallery', 'schedules', 'users', 'reports', 'exports', 'events'];
+        let currentActiveTab = !IS_ADMIN ? 'users' : (validTabs.includes(requestedTab) ? requestedTab : (validTabs.includes(savedTab) ? savedTab : 'dashboard'));
         let searchTimeout = null;
         let courseOfferings = [];
         let courseRosters = [];
@@ -1320,6 +1323,7 @@
         function switchTab(tabName) {
             if (!IS_ADMIN && tabName !== 'users') return;
             currentActiveTab = tabName;
+            sessionStorage.setItem('dashboard-active-tab', tabName);
             
             // UI Toggle
             ['dashboard', 'logs', 'gallery', 'schedules', 'users', 'reports', 'exports', 'events'].forEach(t => {
@@ -2024,22 +2028,21 @@
                     header.className = 'session-header';
                     header.innerHTML = `
                         <div class="session-title-group">
-                            <span class="session-title-icon">📅</span>
                             <span class="session-title-text">${sessionName}</span>
                         </div>
                         <div style="display: flex; align-items: center; gap: 1rem;">
                             <span class="session-badge">
                                 ${session.student_count} ${session.student_count === 1 ? 'Student' : 'Students'}
                             </span>
-                            <button class="btn btn-accent btn-export-session" style="padding: 0.3rem 0.7rem; font-size: 0.75rem; border-radius: 6px; background-color: var(--usjr-green); color: white;" 
+                            <button class="btn btn-accent btn-export-session" style="padding: 0.3rem 0.7rem; font-size: 0.75rem; border-radius: 6px; background-color: var(--usjr-green); color: black;" 
                                 onclick="event.stopPropagation(); exportSessionToCSV('${sessionName.replace(/'/g, "\\'")}')">
-                                📥 Export CSV
+                                Export CSV
                             </button>
                             <button class="btn btn-danger btn-delete-session" style="padding: 0.3rem 0.7rem; font-size: 0.75rem; border-radius: 6px;" 
                                 onclick="event.stopPropagation(); deleteSession('${sessionName.replace(/'/g, "\\'")}')">
                                 Delete Session
                             </button>
-                            <span class="collapse-icon" style="color: var(--usjr-green); font-size: 1.1rem; transition: transform 0.3s; display: inline-block;">▼</span>
+                            <span class="collapse-icon" style="color: var(--usjr-green); font-size: 0.75rem; font-weight: 700; transition: transform 0.3s; display: inline-block;">DETAILS</span>
                         </div>
                     `;
                     
@@ -2156,7 +2159,7 @@
                     const prevBtn = document.createElement('button');
                     prevBtn.className = 'btn';
                     prevBtn.style.padding = '0.5rem 1rem';
-                    prevBtn.innerText = '← Previous';
+                    prevBtn.innerText = 'Previous';
                     prevBtn.disabled = data.page === 1;
                     prevBtn.onclick = () => {
                         currentSessionPage--;
@@ -2171,7 +2174,7 @@
                     const nextBtn = document.createElement('button');
                     nextBtn.className = 'btn';
                     nextBtn.style.padding = '0.5rem 1rem';
-                    nextBtn.innerText = 'Next →';
+                    nextBtn.innerText = 'Next';
                     nextBtn.disabled = data.page === data.pages;
                     nextBtn.onclick = () => {
                         currentSessionPage++;
@@ -2271,11 +2274,15 @@
         async function loadUsers() {
             try {
                 const res = await fetch('/api/students');
-                const data = await res.json();
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.detail || 'Unable to load the student roster.');
                 allUsers = data.students || [];
                 usersDisplayLimit = 10;
                 filterRoster(); // Initializes filteredUsers and renders
-            } catch (e) { console.error(e); }
+            } catch (e) {
+                console.error(e);
+                showToast(`${e.message} Previously loaded records have been kept on screen.`, 'error');
+            }
         }
 
         function filterRoster() {
@@ -2483,7 +2490,7 @@
                 const data = await res.json();
                 if (res.ok) {
                     showToast(data.message, 'success');
-                    loadUsers();
+                    await loadUsers();
                     fileInput.value = '';
                 } else {
                     showToast("Error: " + data.detail, 'error');

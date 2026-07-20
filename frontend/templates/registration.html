@@ -50,6 +50,7 @@
             <div style="text-align: center; margin-top: 1.5rem;">
                 <button id="btn-ready" class="btn btn-accent" style="display: none;" onclick="startCapturePhase()">Start
                     Registration</button>
+                <button id="btn-retry-camera" class="btn" style="display: none;" onclick="initCamera(true)">Retry Camera</button>
                 <div id="status-msg" style="margin-top: 1rem; color: var(--usjr-gold); font-weight: bold;"></div>
             </div>
         </div>
@@ -60,7 +61,7 @@
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
         const btnReady = document.getElementById('btn-ready');
-        const btnNext = document.getElementById('btn-next');
+        const btnRetryCamera = document.getElementById('btn-retry-camera');
         const overlayStatus = document.getElementById('overlay-status');
         const progressBar = document.getElementById('progress-bar');
         const progressContainer = document.getElementById('progress-container');
@@ -72,19 +73,74 @@
         let captureInterval = null;
         let studentFirstName = "";
         let studentLastName = "";
+        let cameraStream = null;
+        let cameraReady = false;
 
-        // Initialize camera
-        async function initCamera() {
+        function cameraErrorMessage(error) {
+            if (error?.name === 'NotAllowedError') {
+                return 'Camera permission was blocked. Allow Camera for this site, then click Retry Camera.';
+            }
+            if (error?.name === 'NotFoundError') {
+                return 'No camera was found. Check that the built-in camera is available to Chrome.';
+            }
+            if (error?.name === 'NotReadableError') {
+                return 'Camera is being used by another app. Close Zoom, Meet, or another camera app, then retry.';
+            }
+            return 'Cannot start the camera. Check browser and system camera permissions, then retry.';
+        }
+
+        async function initCamera(forceRestart = false) {
+            if (cameraReady && !forceRestart) return true;
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+            }
+            cameraReady = false;
+            btnReady.style.display = 'none';
+            btnRetryCamera.style.display = 'none';
+            statusMsg.innerText = 'Starting built-in camera...';
+            statusMsg.style.color = 'var(--text-muted)';
             try {
-                const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
-                video.srcObject = stream;
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    audio: false,
+                    video: {
+                        facingMode: 'user',
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    }
+                });
+                video.srcObject = cameraStream;
+                await new Promise((resolve, reject) => {
+                    const timeout = setTimeout(() => reject(new Error('Camera video did not start in time.')), 8000);
+                    video.onloadedmetadata = async () => {
+                        try {
+                            await video.play();
+                            clearTimeout(timeout);
+                            resolve();
+                        } catch (error) {
+                            clearTimeout(timeout);
+                            reject(error);
+                        }
+                    };
+                });
+                if (!video.videoWidth || !video.videoHeight) {
+                    throw new Error('Camera did not provide a video frame.');
+                }
+                cameraReady = true;
+                btnReady.style.display = 'inline-block';
+                statusMsg.innerText = 'Camera ready. Keep your face well-lit and centered, then start registration.';
+                statusMsg.style.color = 'var(--usjr-green)';
+                return true;
             } catch (err) {
                 console.error("Error accessing camera:", err);
-                statusMsg.innerText = "Error: Cannot access camera.";
+                if (cameraStream) cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+                statusMsg.innerText = `Error: ${cameraErrorMessage(err)}`;
                 statusMsg.style.color = "var(--usjr-red)";
+                btnRetryCamera.style.display = 'inline-block';
+                return false;
             }
         }
-        initCamera();
 
         async function lookupStudent() {
             const idnum = document.getElementById('idnum').value.trim();
@@ -107,8 +163,7 @@
                     document.getElementById('greeting-section').style.display = 'block';
 
                     document.getElementById('camera-section').style.display = 'block';
-                    btnReady.style.display = 'inline-block';
-                    statusMsg.innerText = "";
+                    await initCamera();
                 } else {
                     statusMsg.innerText = "Error: ID not found in master roster. Please contact admin.";
                     statusMsg.style.color = "var(--usjr-red)";
@@ -120,13 +175,21 @@
         }
 
         function startCapturePhase() {
+            if (!cameraReady || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) {
+                statusMsg.innerText = 'Camera is not sending video yet. Click Retry Camera and wait for the preview.';
+                statusMsg.style.color = 'var(--usjr-red)';
+                btnRetryCamera.style.display = 'inline-block';
+                return;
+            }
             btnReady.style.display = 'none';
+            btnRetryCamera.style.display = 'none';
             progressContainer.style.display = 'block';
             overlayStatus.style.display = 'block';
 
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
             captureCount = 0;
+            capturedImages = [];
             updateUI();
 
             captureInterval = setInterval(captureFrame, 400);
@@ -139,8 +202,20 @@
                 return;
             }
 
-            // Draw current video frame to canvas
+            if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+
+            // Draw a confirmed live camera frame to canvas.
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            if (captureCount === 0 && isNearlyBlackFrame()) {
+                clearInterval(captureInterval);
+                capturedImages = [];
+                overlayStatus.style.display = 'none';
+                progressContainer.style.display = 'none';
+                statusMsg.innerText = 'Camera preview is black. Allow Camera for Chrome in macOS System Settings, close other camera apps, then click Retry Camera.';
+                statusMsg.style.color = 'var(--usjr-red)';
+                btnRetryCamera.style.display = 'inline-block';
+                return;
+            }
             // Get base64 string
             const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
             capturedImages.push(dataUrl);
@@ -152,6 +227,22 @@
             video.style.opacity = 0.5;
             setTimeout(() => video.style.opacity = 1, 100);
         }
+
+        function isNearlyBlackFrame() {
+            const frame = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            const step = Math.max(4, Math.floor(frame.length / 1024 / 4) * 4);
+            let brightness = 0;
+            let samples = 0;
+            for (let index = 0; index < frame.length; index += step) {
+                brightness += frame[index] + frame[index + 1] + frame[index + 2];
+                samples++;
+            }
+            return samples > 0 && brightness / (samples * 3) < 3;
+        }
+
+        window.addEventListener('beforeunload', () => {
+            if (cameraStream) cameraStream.getTracks().forEach(track => track.stop());
+        });
 
         function updateUI() {
             overlayStatus.innerText = `CAPTURING (${captureCount}/${imagesPerPhase})`;
@@ -188,7 +279,10 @@
                     statusMsg.innerText = "SUCCESS! Student registered.";
                     statusMsg.style.color = "var(--usjr-green)";
                     overlayStatus.style.display = 'none';
-                    setTimeout(() => window.location.href = "/admin/dashboard", 2000);
+                    // Return directly to the roster, where the newly registered
+                    // student is visible. The dashboard also remembers this tab
+                    // if the page is refreshed.
+                    setTimeout(() => window.location.href = "/admin/dashboard?tab=users", 1200);
                 } else {
                     const err = await response.json();
                     statusMsg.innerText = `Error: ${err.detail}`;

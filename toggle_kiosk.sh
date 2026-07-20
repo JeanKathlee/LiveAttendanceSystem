@@ -12,18 +12,18 @@ fi
 CURRENT_MODE=$(cat "$CONFIG_FILE" | tr -d '\n' | xargs)
 
 echo "=========================================================="
-echo "🖥️   USJR Kiosk: Toggle Screen Display Mode"
+echo "USJR Kiosk: Toggle Screen Display Mode"
 echo "=========================================================="
-echo "👉 Current launch mode: $(echo "$CURRENT_MODE" | tr '[:lower:]' '[:upper:]')"
+echo "Current launch mode: $(echo "$CURRENT_MODE" | tr '[:lower:]' '[:upper:]')"
 echo "----------------------------------------------------------"
 
 if [ "$CURRENT_MODE" = "kiosk" ]; then
     echo "maximized" > "$CONFIG_FILE"
-    echo "🔄 Switched to: MAXIMIZED WINDOWED MODE"
+    echo "Switched to: MAXIMIZED WINDOWED MODE"
     echo "   (Next launch will show URL bar, tabs, and close buttons)."
 else
     echo "kiosk" > "$CONFIG_FILE"
-    echo "🔄 Switched to: STRICT FULLSCREEN KIOSK MODE"
+    echo "Switched to: STRICT FULLSCREEN KIOSK MODE"
     echo "   (Next launch will lock the screen completely)."
 fi
 

@@ -152,6 +152,12 @@ async def authenticate_page(request: Request):
 async def register_student(data: RegistrationData):
     if len(data.images) == 0:
         raise HTTPException(status_code=400, detail="No images provided")
+
+    # A registration must never report success unless the persistent schema is
+    # available. This also makes a database problem visible immediately instead
+    # of appearing later as an empty dashboard.
+    if not ensure_schedule_schema():
+        raise HTTPException(status_code=503, detail="Database is not ready. Registration was not saved.")
         
     print(f"Registering {data.first_name} {data.last_name} with {len(data.images)} images...")
     embeddings = []
@@ -232,8 +238,12 @@ async def get_gallery(date: str = None, search: str = None, offset: int = 0, use
 
 @app.get("/api/students")
 async def get_students(user_role: str = Depends(require_roles("admin", "faculty"))):
-    students = get_all_students()
-    return {"students": students}
+    try:
+        students = get_all_students()
+        return {"students": students}
+    except Exception as exc:
+        # Do not turn a database error into a convincing-but-wrong empty roster.
+        raise HTTPException(status_code=503, detail="Unable to load students from the database") from exc
 
 @app.delete("/api/users/{id_number}")
 async def delete_user(id_number: str, user_role: str = Depends(require_roles("admin"))):
@@ -266,11 +276,14 @@ async def import_csv(file: UploadFile = File(...), user_role: str = Depends(requ
     except UnicodeDecodeError:
         raise HTTPException(status_code=400, detail="Invalid file encoding. Must be UTF-8.")
     
+    if not ensure_schedule_schema():
+        raise HTTPException(status_code=503, detail="Database is not ready. CSV was not imported.")
+
     inserted = import_students_from_csv(csv_text)
     if inserted >= 0:
         # Reload known faces in engine if necessary, but websocket fetches on connect
         return {"message": f"Successfully imported/updated {inserted} students"}
-    raise HTTPException(status_code=500, detail="Database error during import")
+    raise HTTPException(status_code=500, detail="Database error during import. Check the backend logs for the exact error.")
 
 @app.post("/api/admin/import-offerings")
 async def import_course_offerings_csv(file: UploadFile = File(...), user_role: str = Depends(require_roles("admin"))):
@@ -547,13 +560,17 @@ async def websocket_endpoint(websocket: WebSocket):
 
                         # Log as TIME IN or TIME OUT with photo evidence
                         photo_data = data.get("photo")
-                        log_attendance(matched_id, state, photo_data, session_name, schedule=schedule)
-                        response["status"] = "success"
-                        response["message"] = f"SUCCESS: {match['name']} ({state})"
-                        response["color"] = "green"
-                        response["action"] = "logged"
-                        response["type"] = state
-                        response["user"] = match['name']
+                        if log_attendance(matched_id, state, photo_data, session_name, schedule=schedule):
+                            response["status"] = "success"
+                            response["message"] = f"SUCCESS: {match['name']} ({state})"
+                            response["color"] = "green"
+                            response["action"] = "logged"
+                            response["type"] = state
+                            response["user"] = match['name']
+                        else:
+                            response["status"] = "error"
+                            response["message"] = "Attendance could not be saved to the database"
+                            response["color"] = "red"
                 else:
                     response["message"] = "UNAUTHENTICATED"
                     response["color"] = "red"
@@ -563,3 +580,15 @@ async def websocket_endpoint(websocket: WebSocket):
             
     except WebSocketDisconnect:
         print("Client disconnected")
+    except Exception as exc:
+        # Keep an unexpected matching/storage issue visible in the server log
+        # instead of silently leaving the kiosk on "Scanning in progress".
+        print(f"[WS] Attendance processing error: {exc}")
+        try:
+            await websocket.send_json({
+                "status": "error",
+                "message": "Attendance processing failed. Please restart scanning.",
+                "color": "red"
+            })
+        except Exception:
+            pass

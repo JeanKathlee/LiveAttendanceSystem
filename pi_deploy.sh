@@ -3,16 +3,16 @@
 # Designed for Raspberry Pi 4 Model B (Cortex-A72 ARM64 64-bit OS)
 
 echo "=========================================================="
-echo "🍓 USJ-R Face Recognition Kiosk - Standalone Pi Setup"
+echo "USJ-R Face Recognition Kiosk - Standalone Pi Setup"
 echo "=========================================================="
 
 # 1. Install System Packages
-echo "👉 [1/5] Installing core dependencies (PostgreSQL, build-essential, venv)..."
+echo "[1/5] Installing core dependencies (PostgreSQL, build-essential, venv)..."
 sudo apt update
 sudo apt install -y postgresql postgresql-contrib libpq-dev build-essential python3-pip python3-dev python3-venv git chromium network-manager
 
 # 2. Configure Local PostgreSQL Database
-echo "👉 [2/5] Setting up local PostgreSQL server..."
+echo "[2/5] Setting up local PostgreSQL server..."
 sudo systemctl enable postgresql
 sudo systemctl start postgresql
 
@@ -21,10 +21,10 @@ sudo -u postgres psql -c "CREATE USER admin WITH PASSWORD 'face_password' SUPERU
 sudo -u postgres psql -c "CREATE DATABASE face_recognition OWNER admin;" 2>/dev/null || echo "Database face_recognition already exists."
 
 # 3. Create virtual environment and install optimized dependencies
-echo "👉 [3/5] Setting up isolated Python virtual environment on Pi..."
+echo "[3/5] Setting up isolated Python virtual environment on Pi..."
 if [ -d "venv" ]; then
     echo "✅ [INFO] Existing Python Virtual Environment (venv) detected!"
-    echo "👉 [INFO] Keeping libraries frozen for absolute stability (skipping network checks/updates)!"
+    echo "[INFO] Keeping libraries frozen for absolute stability (skipping network checks/updates)!"
     source venv/bin/activate
 else
     echo "ℹ️  [INFO] No virtual environment found. Constructing a fresh one..."
@@ -32,10 +32,10 @@ else
     source venv/bin/activate
 
     # Check if online by attempting a fast TCP socket connection to pypi.org (2 second timeout)
-    echo "🔌 [INFO] Checking network connectivity to pypi.org for fresh package installation..."
+    echo "[INFO] Checking network connectivity to pypi.org for fresh package installation..."
     if python3 -c "import socket; socket.setdefaulttimeout(2); socket.socket().connect(('pypi.org', 443))" >/dev/null 2>&1; then
         echo "✅ [SUCCESS] Connected! Downloading packages..."
-        echo "👉 [3/5] Installing PyTorch (ARM64 CPU Optimized) & packages..."
+        echo "[3/5] Installing PyTorch (ARM64 CPU Optimized) & packages..."
         pip3 install --upgrade pip
         pip3 install torch torchvision --extra-index-url https://download.pytorch.org/whl/cpu
         pip3 install -r requirements.txt
@@ -48,7 +48,7 @@ else
 fi
 
 # 4. Initialize Database Schema
-echo "👉 [4/5] Creating database tables & schema..."
+echo "[4/5] Creating database tables & schema..."
 python3 -c "
 import psycopg2
 try:
@@ -89,12 +89,12 @@ except Exception as e:
 "
 
 # 5. Configure Local Hostname for mDNS (.local resolution)
-echo "👉 [5/6] Configuring local hostname to 'usjr-kiosk' for easy access..."
+echo "[5/6] Configuring local hostname to 'usjr-kiosk' for easy access..."
 sudo hostnamectl set-hostname usjr-kiosk 2>/dev/null || true
 sudo sed -i 's/127.0.1.1.*/127.0.1.1\tusjr-kiosk/g' /etc/hosts 2>/dev/null || true
 
 # 6. Build One-Click Standalone Kiosk Launcher
-echo "👉 [6/6] Creating local kiosk launch wrapper script..."
+echo "[6/6] Creating local kiosk launch wrapper script..."
 cat << 'EOF' > launch_standalone_pi.sh
 #!/bin/bash
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -162,7 +162,7 @@ EOF
 chmod +x launch_standalone_pi.sh
 
 # Create Double-Clickable Desktop Shortcuts
-echo "👉 [INFO] Creating Desktop Shortcuts..."
+echo "[INFO] Creating Desktop Shortcuts..."
 DESKTOP_DIR="/home/usjr/Desktop"
 if [ -d "$DESKTOP_DIR" ]; then
     # 1. Kiosk Launcher Shortcut
@@ -225,7 +225,7 @@ EOF
     gio set "$DESKTOP_DIR/ToggleHotspot.desktop" metadata::trusted true 2>/dev/null || true
  
     # 5. Configure Kiosk to Autostart on Boot (Desktop Session Autostart)
-    echo "👉 [INFO] Configuring Kiosk and Local Server to Autostart on Boot..."
+    echo "[INFO] Configuring Kiosk and Local Server to Autostart on Boot..."
     AUTOSTART_DIR="/home/usjr/.config/autostart"
     mkdir -p "$AUTOSTART_DIR"
     cat << EOF > "$AUTOSTART_DIR/attendance_kiosk.desktop"
@@ -241,7 +241,7 @@ EOF
     chmod +x "$AUTOSTART_DIR/attendance_kiosk.desktop"
 
     # 6. Reset GNOME/Chrome Keyrings to prevent password prompt overlays
-    echo "👉 [INFO] Resetting local login keyrings to permanently disable keyring prompts..."
+    echo "[INFO] Resetting local login keyrings to permanently disable keyring prompts..."
     rm -rf /home/usjr/.local/share/keyrings 2>/dev/null || true
 
     echo "[SUCCESS] Desktop shortcuts, autostart, and browser configurations completed successfully!"
@@ -250,7 +250,7 @@ else
 fi
 
 echo "=========================================================="
-echo "🎉 Setup Complete! To deploy on your standalone Pi:"
+echo "Setup Complete! To deploy on your standalone Pi:"
 echo "   1. Copy this entire folder to your Raspberry Pi."
 echo "   2. Run: chmod +x pi_deploy.sh && ./pi_deploy.sh"
 echo "   3. To launch the kiosk: Double-click the 'Attendance Kiosk' icon on your desktop!"

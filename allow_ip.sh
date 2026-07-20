@@ -31,7 +31,7 @@ show_list() {
     done < "$ALLOWED_FILE"
 
     echo "----------------------------------------------------------"
-    echo "📋 Current Whitelisted Client IPs:"
+    echo "Current Whitelisted Client IPs:"
     echo "----------------------------------------------------------"
     if [ ${#USER_IPS[@]} -eq 0 ]; then
         echo "  (No custom client IPs whitelisted yet)"
@@ -47,7 +47,7 @@ show_list() {
 clear
 
 echo "=========================================================="
-echo "🛡️  USJR Attendance Kiosk: Whitelist IP Management"
+echo "USJR Attendance Kiosk: Whitelist IP Management"
 echo "=========================================================="
 echo "  [0] Add a Client IP Address"
 echo "  [1] Delete an IP Address (Index Style)"
@@ -56,25 +56,25 @@ echo "  [3] Exit"
 echo "=========================================================="
 echo ""
 
-read -p "👉 Choose an option (0-3): " CHOICE
+read -p "Choose an option (0-3): " CHOICE
 CHOICE=$(echo "$CHOICE" | xargs)
 
 if [ "$CHOICE" = "0" ]; then
     echo ""
-    read -p "👉 Enter the client IP address to whitelist (e.g., 172.30.15.100): " IP_INPUT
+    read -p "Enter the client IP address to whitelist (e.g., 172.30.15.100): " IP_INPUT
     IP_INPUT=$(echo "$IP_INPUT" | xargs)
     
     # Validate standard IPv4 format
     if [[ ! "$IP_INPUT" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$ ]]; then
-        echo "❌ Error: '$IP_INPUT' is not a valid IPv4 address."
+        echo "Error: '$IP_INPUT' is not a valid IPv4 address."
     else
         # Check if already present in file
         if grep -Fxq "$IP_INPUT" "$ALLOWED_FILE" 2>/dev/null; then
-            echo "ℹ️  IP '$IP_INPUT' is already in the whitelist."
+            echo "Info: IP '$IP_INPUT' is already in the whitelist."
         else
             # Add to file
             echo "$IP_INPUT" >> "$ALLOWED_FILE"
-            echo "✅ Success: IP '$IP_INPUT' has been successfully whitelisted!"
+            echo "Success: IP '$IP_INPUT' has been successfully whitelisted!"
         fi
     fi
 
@@ -91,9 +91,9 @@ elif [ "$CHOICE" = "1" ]; then
 
     show_list
     if [ ${#USER_IPS[@]} -eq 0 ]; then
-        echo "❌ No custom IPs to delete."
+        echo "No custom IPs to delete."
     else
-        read -p "👉 Enter the index number of the IP you want to remove: " INDEX_INPUT
+        read -p "Enter the index number of the IP you want to remove: " INDEX_INPUT
         INDEX_INPUT=$(echo "$INDEX_INPUT" | xargs)
         
         # Check that index is numeric and within bounds
@@ -110,15 +110,15 @@ elif [ "$CHOICE" = "1" ]; then
             done < "$ALLOWED_FILE"
             mv "$TEMP_FILE" "$ALLOWED_FILE"
             
-            echo "✅ Success: IP '$IP_TO_DELETE' has been removed from the whitelist!"
+            echo "Success: IP '$IP_TO_DELETE' has been removed from the whitelist!"
         else
-            echo "❌ Error: Invalid index number."
+            echo "Error: Invalid index number."
         fi
     fi
 
 elif [ "$CHOICE" = "2" ]; then
     echo ""
-    read -p "⚠️ Are you sure you want to remove ALL custom client IPs? (y/N): " CONFIRM
+    read -p "Are you sure you want to remove ALL custom client IPs? (y/N): " CONFIRM
     if [[ "$CONFIRM" =~ ^[yY]$ ]]; then
         # Reset file back to standard safe defaults (loopbacks only)
         echo "127.0.0.1" > "$ALLOWED_FILE"
@@ -126,16 +126,16 @@ elif [ "$CHOICE" = "2" ]; then
         echo "localhost" >> "$ALLOWED_FILE"
         # Always maintain the hotspot wildcard so local hotspot clients never get blocked
         echo "10.42.*.*" >> "$ALLOWED_FILE"
-        echo "✅ Success: All custom whitelisted client IPs have been removed!"
+        echo "Success: All custom whitelisted client IPs have been removed!"
     else
-        echo "ℹ️  Operation cancelled."
+        echo "Operation cancelled."
     fi
 
 elif [ "$CHOICE" = "3" ]; then
-    echo "👋 Exiting."
+    echo "Exiting."
     exit 0
 else
-    echo "❌ Error: Invalid selection."
+    echo "Error: Invalid selection."
 fi
 
 # Print final status lists
