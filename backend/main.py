@@ -13,7 +13,7 @@ from backend.database import (
     get_attendance_state, get_photo_gallery, get_student_by_id, import_students_from_csv,
     add_single_student, get_paginated_sessions, get_logs_for_session, soft_delete_session,
     ensure_schedule_schema, import_course_offerings_from_csv, import_course_roster_from_csv, import_schedule_from_csv,
-    get_laboratories, get_active_schedule_for_lab, is_student_enrolled,
+    get_laboratories, get_active_schedule_for_lab, get_attendance_window_status, is_student_enrolled,
     get_academic_terms, save_academic_term,
     get_course_offerings, save_course_offering, delete_course_offering,
     get_course_rosters, save_course_roster, delete_course_roster,
@@ -533,6 +533,18 @@ async def websocket_endpoint(websocket: WebSocket):
                         response["message"] = "Database error"
                         response["color"] = "red"
                     else:
+                        if schedule:
+                            window_status = get_attendance_window_status(schedule, state)
+                            if not window_status["allowed"]:
+                                response["status"] = "closed"
+                                response["message"] = window_status["message"]
+                                response["color"] = "orange"
+                                response["action"] = "closed"
+                                response["type"] = state
+                                response["user"] = match["name"]
+                                await websocket.send_json(response)
+                                continue
+
                         # Log as TIME IN or TIME OUT with photo evidence
                         photo_data = data.get("photo")
                         log_attendance(matched_id, state, photo_data, session_name, schedule=schedule)

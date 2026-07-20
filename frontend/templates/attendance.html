@@ -12,6 +12,13 @@
     <link rel="stylesheet" href="/static/style.css">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --usjr-green: #0E6655;
+            --usjr-green-hover: #0B5345;
+            --usjr-red: #C0392B;
+            --usjr-gold: #D4AF37;
+        }
+
         * {
             box-sizing: border-box;
             margin: 0;
@@ -203,15 +210,15 @@
             padding: clamp(1.2rem, 3.2vh, 1.8rem) clamp(2rem, 5vw, 3.5rem);
             font-size: clamp(1.5rem, 4vh, 2.1rem);
             border-radius: 50px;
-            border: 2px solid rgba(255, 255, 255, 0.15);
-            background: linear-gradient(135deg, var(--usjr-green) 0%, #16A085 100%);
-            color: white;
+            border: none;
+            background: #0E6655;
+            color: #FFFFFF;
             font-weight: 700;
             cursor: pointer;
             box-shadow: 0 15px 35px rgba(14, 102, 85, 0.35), 0 0 0 0px rgba(212, 175, 55, 0.3);
             transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
             text-transform: uppercase;
-            letter-spacing: 1.5px;
+            letter-spacing: 0;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -221,10 +228,18 @@
         }
 
         .start-class-btn:hover {
-            background: linear-gradient(135deg, var(--usjr-green-hover) 0%, #1abc9c 100%);
+            background: #0B5345;
             transform: translateY(-5px) scale(1.03);
             box-shadow: 0 20px 40px rgba(14, 102, 85, 0.5), 0 0 25px rgba(212, 175, 55, 0.45);
             animation-play-state: paused;
+        }
+
+        .start-class-btn:disabled {
+            background: #CBD5E1;
+            color: #334155;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
         }
 
         .start-class-btn:active {
@@ -363,6 +378,21 @@
 
         .log-item:hover {
             background: #F8F9FA;
+        }
+
+        .log-item.status-log {
+            align-items: flex-start;
+        }
+
+        .log-item.status-log .log-icon {
+            margin-top: 0.35rem;
+        }
+
+        .log-message {
+            color: var(--text-muted);
+            font-size: clamp(0.75rem, 2vh, 0.85rem);
+            line-height: 1.35;
+            margin-top: 0.15rem;
         }
 
         @keyframes slideIn {
@@ -647,6 +677,17 @@
                 setTimeout(() => toast.remove(), 220);
             }, 3600);
         }
+
+        function escapeHtml(value) {
+            return String(value || '').replace(/[&<>"']/g, (char) => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[char]));
+        }
+
         const laboratorySelect = document.getElementById('laboratory-select');
         const attendanceModeSelect = document.getElementById('attendance-mode-select');
         const eventSelect = document.getElementById('event-select');
@@ -662,6 +703,8 @@
         let currentEventSessionName = "";
         let cameraInitialized = false;
         let lastLoggedName = null;
+        let lastStatusLogKey = "";
+        let lastStatusLogAt = 0;
 
         async function loadLaboratories() {
             try {
@@ -808,6 +851,9 @@
             sessionHeaderText.innerText = currentSessionName;
             logsSubtitle.innerText = currentLaboratory ? `${currentLaboratory} schedule active. Camera initializing...` : `Event attendance active. Camera initializing...`;
             logsList.innerHTML = '<div class="empty-logs" id="empty-logs">Waiting for attendance to start...</div>';
+            lastLoggedName = null;
+            lastStatusLogKey = "";
+            lastStatusLogAt = 0;
 
             const success = await initCamera();
             if (success) {
@@ -859,7 +905,7 @@
                 // STARTING ATTENDANCE (LOGGING)
                 isAttendanceRunning = true;
                 localStorage.setItem('isAttendanceRunning', 'true');
-                btnAttendance.innerText = "⏸ PAUSE ATTENDANCE";
+                btnAttendance.innerText = "PAUSE ATTENDANCE";
                 btnAttendance.classList.add("active");
 
                 logsSubtitle.innerText = "Scanning in progress...";
@@ -869,7 +915,7 @@
                 if (!camSuccess) {
                     isAttendanceRunning = false;
                     localStorage.setItem('isAttendanceRunning', 'false');
-                    btnAttendance.innerText = "▶ START ATTENDANCE";
+                    btnAttendance.innerText = "START ATTENDANCE";
                     btnAttendance.classList.remove("active");
                     return;
                 }
@@ -919,10 +965,8 @@
                         const studentName = response.user || "Student";
                         const logType = response.type || (response.status === 'completed' ? 'COMPLETED' : 'TIME IN');
 
-                        if (studentName !== lastLoggedName) {
-                            addLogEntry(studentName, logType);
-                            lastLoggedName = studentName;
-                        }
+                        addLogEntry(studentName, logType);
+                        lastLoggedName = studentName;
 
                         // Flash Green Panel
                         cameraPanel.style.borderColor = "#2ecc71";
@@ -936,6 +980,13 @@
                         // Stop attendance immediately after a single success to only log once!
                         stopAttendanceAfterLog();
 
+                    } else if (['closed', 'unauthorized', 'error'].includes(response.status)) {
+                        addStatusLogEntry(
+                            response.user || "Attendance",
+                            response.message || "Attendance was not recorded.",
+                            response.status
+                        );
+                        sendNextFrame();
                     } else {
                         // Keep scanning immediately
                         sendNextFrame();
@@ -956,7 +1007,7 @@
                 ws = null;
             }
 
-            btnAttendance.innerText = "▶ START ATTENDANCE";
+            btnAttendance.innerText = "START ATTENDANCE";
             btnAttendance.classList.remove("active");
 
             cameraPanel.classList.remove("active");
@@ -973,7 +1024,7 @@
                 ws = null;
             }
 
-            btnAttendance.innerText = "▶ START ATTENDANCE";
+            btnAttendance.innerText = "START ATTENDANCE";
             btnAttendance.classList.remove("active");
 
             cameraPanel.classList.remove("active");
@@ -1015,7 +1066,7 @@
             dashboardContainer.style.display = 'none';
             startScreen.style.display = 'flex';
 
-            btnAttendance.innerText = "▶ START ATTENDANCE";
+            btnAttendance.innerText = "START ATTENDANCE";
             btnAttendance.classList.remove("active");
             cameraPanel.classList.remove("active");
             cameraPanel.style.boxShadow = "0 10px 40px rgba(0,0,0,0.05)";
@@ -1033,6 +1084,8 @@
             // Completely clear logs list and memory from the previous session
             logsList.innerHTML = '<div class="empty-logs" id="empty-logs">Waiting for attendance to start...</div>';
             lastLoggedName = null;
+            lastStatusLogKey = "";
+            lastStatusLogAt = 0;
             currentSchedule = null;
         }
 
@@ -1151,6 +1204,45 @@
 
                 logsList.insertBefore(item, logsList.firstChild);
             }
+        }
+
+        function addStatusLogEntry(name, message, status) {
+            const emptyLogsEl = document.getElementById('empty-logs');
+            if (emptyLogsEl) emptyLogsEl.style.display = 'none';
+
+            const key = `${status}:${name}:${message}`;
+            const now = Date.now();
+            if (key === lastStatusLogKey && now - lastStatusLogAt < 5000) return;
+            lastStatusLogKey = key;
+            lastStatusLogAt = now;
+
+            const item = document.createElement('div');
+            item.className = 'log-item status-log';
+
+            const colorMap = {
+                closed: '#E67E22',
+                unauthorized: '#C0392B',
+                error: '#C0392B'
+            };
+            const labelMap = {
+                closed: 'WINDOW CLOSED',
+                unauthorized: 'UNAUTHORIZED',
+                error: 'ERROR'
+            };
+            const safeStatus = status || 'error';
+
+            item.innerHTML = `
+                <div class="log-icon" style="background: ${colorMap[safeStatus] || '#64748B'};"></div>
+                <div style="flex-grow: 1;">
+                    <div class="log-name">${escapeHtml(name)}</div>
+                    <div class="log-badges">
+                        <span class="badge-out">${labelMap[safeStatus] || 'NOTICE'}</span>
+                    </div>
+                    <div class="log-message">${escapeHtml(message)}</div>
+                </div>
+            `;
+
+            logsList.insertBefore(item, logsList.firstChild);
         }
 
         // --- SESSION PERSISTENCE & RESTORATION helpers ---

@@ -439,6 +439,7 @@
                         <button class="btn btn-accent" onclick="uploadRoster()">Upload CSV</button>
                     </div>
                 </div>
+                <div class="upload-feedback" id="roster-upload-feedback" role="status" aria-live="polite" style="margin-bottom: 1.5rem; margin-top: -0.8rem;"></div>
                 <!-- Users Filter Bar -->
                 <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem; background: #F1F3F5; padding: 1rem; border-radius: 8px; border: 1px solid var(--border-color); align-items: flex-end; flex-wrap: wrap;">
                     <div style="flex: 2; min-width: 250px;">
@@ -535,7 +536,6 @@
                 </div>
             </div>
         </div>
-            </div>
         </div>
     </div>
 
@@ -786,13 +786,23 @@
             color: var(--text-muted);
             font-size: 0.82rem;
         }
+        #section-events {
+            width: 100%;
+            min-width: 0;
+        }
         .event-form {
-            grid-template-columns: minmax(160px, 1fr) minmax(140px, 1fr) 130px 110px 110px auto auto;
+            grid-template-columns: repeat(2, minmax(180px, 1fr)) repeat(3, minmax(120px, 0.7fr)) auto auto;
+            align-items: stretch;
             margin-bottom: 1rem;
         }
         @keyframes toastIn {
             from { opacity: 0; transform: translateY(10px); }
             to { opacity: 1; transform: translateY(0); }
+        }
+        .event-form .btn {
+            min-width: 96px;
+            white-space: normal;
+            line-height: 1.15;
         }
         @keyframes modalFade {
             from { opacity: 0; transform: translateY(20px); }
@@ -1172,12 +1182,16 @@
             grid-template-columns: repeat(8, minmax(100px, 1fr)) auto auto;
         }
         .crud-table-wrap {
+            width: 100%;
+            min-width: 0;
             max-height: 360px;
             overflow: auto;
             border: 1px solid var(--border-color);
             border-radius: 8px;
         }
         .crud-table-wrap table {
+            min-width: 820px;
+            width: 100%;
             margin: 0;
         }
         @media (max-width: 900px) {
@@ -1203,6 +1217,15 @@
             .report-filter-grid,
             .event-form {
                 grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 1280px) {
+            .event-form {
+                grid-template-columns: repeat(2, minmax(180px, 1fr));
+            }
+            .event-form .btn {
+                min-height: 42px;
             }
         }
     </style>

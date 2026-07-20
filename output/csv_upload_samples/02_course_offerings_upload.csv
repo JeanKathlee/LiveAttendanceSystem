@@ -1,0 +1,5 @@
+Offering ID,Offer Code,Course Name,Instructor,Room,Is Active
+off-001,IT101,Introduction to Computing,Prof. Santos,IC1001,TRUE
+off-002,CS202,Data Structures,Prof. Reyes,IC1002,TRUE
+off-003,MATH110,College Algebra,Prof. Cruz,IC1003,TRUE
+off-004,PE101,Physical Education,Prof. Garcia,IC1004,TRUE

@@ -1,0 +1,6 @@
+Offering ID,Offer Code,Course Name,Instructor,Room,Is Active
+off-001,IT101,Introduction to Computing,Prof. Santos,IC1001,true
+off-002,CS202,Data Structures,Prof. Reyes,IC1002,true
+off-003,NET301,Computer Networks,Prof. Cruz,IC1003,true
+off-004,DBMS210,Database Management Systems,Prof. Garcia,1C1004IC1005,true
+off-005,WEB120,Web Development,Prof. Lim,1C1006,true

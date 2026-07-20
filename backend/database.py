@@ -1017,8 +1017,8 @@ def get_active_schedule_for_lab(laboratory: str, now: datetime = None):
             for row in cur.fetchall():
                 start_h, start_m = [int(x) for x in row[6].split(":")]
                 end_h, end_m = [int(x) for x in row[7].split(":")]
-                start_minutes = start_h * 60 + start_m - 15
-                end_minutes = end_h * 60 + end_m + 15
+                start_minutes = start_h * 60 + start_m
+                end_minutes = end_h * 60 + end_m
                 if start_minutes <= current_minutes <= end_minutes:
                     schedule = {
                         "id": row[0],
@@ -1027,6 +1027,8 @@ def get_active_schedule_for_lab(laboratory: str, now: datetime = None):
                         "laboratory": row[3],
                         "course_name": row[4],
                         "weekday": row[5],
+                        "start_time_raw": row[6],
+                        "end_time_raw": row[7],
                         "start_time": row[8],
                         "end_time": row[9],
                     }
@@ -1039,6 +1041,45 @@ def get_active_schedule_for_lab(laboratory: str, now: datetime = None):
     finally:
         if 'conn' in locals() and conn:
             conn.close()
+
+def get_attendance_window_status(schedule: dict, log_type: str, now: datetime = None) -> dict:
+    """
+    Allows TIME IN only during the first 15 minutes of class and TIME OUT
+    only during the last 15 minutes of class.
+    """
+    now = now or datetime.now()
+    try:
+        start_h, start_m = [int(x) for x in schedule["start_time_raw"].split(":")]
+        end_h, end_m = [int(x) for x in schedule["end_time_raw"].split(":")]
+    except Exception:
+        return {"allowed": False, "message": "Invalid class schedule time"}
+
+    current_minutes = now.hour * 60 + now.minute
+    start_minutes = start_h * 60 + start_m
+    end_minutes = end_h * 60 + end_m
+
+    time_in_start = start_minutes
+    time_in_end = start_minutes + 15
+    time_out_start = end_minutes - 15
+    time_out_end = end_minutes
+
+    if log_type == "TIME IN":
+        if time_in_start <= current_minutes <= time_in_end:
+            return {"allowed": True, "message": ""}
+        return {
+            "allowed": False,
+            "message": f"TIME IN is only allowed from {schedule['start_time']} to 15 minutes after start.",
+        }
+
+    if log_type == "TIME OUT":
+        if time_out_start <= current_minutes <= time_out_end:
+            return {"allowed": True, "message": ""}
+        return {
+            "allowed": False,
+            "message": f"TIME OUT is only allowed during the last 15 minutes before {schedule['end_time']}.",
+        }
+
+    return {"allowed": False, "message": "Invalid attendance action"}
 
 def is_student_enrolled(student_id_number: str, course_code: str, section: str = ""):
     try:
